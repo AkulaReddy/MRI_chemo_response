@@ -92,6 +92,40 @@ Caches: the best attached one per cohort is used and printed: `mnj-cache2-*` (ra
 every configuration), and print a failed patient or run without stopping the rest. Run `DEBUG = True` first.
 Each writes `results/<PERSON>/step9|10/RESULTS_step9|10.md` with the tables ready to paste.
 
+## Steps 11-13: three new pipelines after steps 9-10 (2026-11-04)
+Rationale, design and how to defend each one: `docs/vaib/STEPS_11_13.md`. All three share one evaluation
+(`src/vitonly/rcv.py`: 5 x repeated 5-fold CV with an inner CV for C, out-of-fold AUC on all train patients, per
+subtype and per cohort, paired tests), so their numbers are comparable.
+
+| step | notebook | accelerator | what it does | attach | time (estimate) |
+|---|---|---|---|---|---|
+| 11 | `step11_radiomics2_vit_fusion.ipynb` | GPU T4 x2 | steps 9 + 10 fixed and combined: N4 + Nyul normalisation, cleaned tumour mask (same rule for every cohort), peritumoral rings, habitats, DINOv2 on every tumour slice, all fused; one paired ablation per fix | caches + **new** code zip | ~1-1.5 h |
+| 12 | `step12_medical_slice_transformer.ipynb` | GPU T4 x2 | Medical Slice Transformer on frozen DINOv2 slice embeddings (4 augmented views per slice): mean vs attention-MIL vs MST, auxiliary HR/HER2 heads, subtype-aware variant | caches + **new** code zip | ~45-75 min |
+| 13 | `step13_ssl3d_subtype_stacking.ipynb` | GPU T4 x2 | SimCLR 3D encoder pretrained on all train/val patients incl. unlabelled Duke (linear probe vs random weights), then subtype-aware stacking of clinical + tumour volume + every image model's OOF score | caches + **new** code zip (+ step 11 / 12 notebook outputs for the full stack) | ~1-1.5 h |
+
+Steps 11 and 12 are independent; step 13 reads their `stack_inputs.csv` when their notebook outputs are attached
+(+ Add Input -> Your Work -> Notebooks) and otherwise stacks what it computes itself. The new notebooks need the
+code zip made on 2026-11-04 or later (it contains `src/vitonly/rcv.py`); their setup cell stops with a clear
+message if an older zip is attached. Run `DEBUG = True` first. Each writes `results/<PERSON>/step1x/RESULTS_step1x.md`.
+
+Checked locally (2026-11-04): steps 11-13 executed cell by cell (SETUP replaced, paths redirected) with
+`DEBUG = True` on synthetic caches of all three cohorts (uint8 and raw formats), tiny DINOv2; new tests in
+`tests/test_steps11_13.py`.
+
+## Steps 17-18: explainability, fairness, robustness, uncertainty and the decision policy (2026-12-01)
+Answers the professor's list (right patient? equitable across groups? robust to noise? out of distribution? why
+uncertain? threshold? how far to defer?). Rationale, definitions and how to defend each choice: `docs/vaib/STEPS_17_18.md`.
+Neither step trains a bigger model: they audit the models of steps 9-16 from their saved OOF / val predictions.
+
+| step | notebook | accelerator | what it does | attach | time (estimate) |
+|---|---|---|---|---|---|
+| 17 | `step17_explainability_fairness_metrics.ipynb` | None (GPU only speeds the occlusion) | sensitivity / specificity / PPV / NPV / F1 / MCC of every model at three OOF-chosen thresholds; Holm-corrected comparisons and a power table; fairness by cohort, subtype, age, menopause, race (gaps with CIs, calibration tests, does removing demographics help?); drop-group importance, clinical plausibility, patient-level explanations, who is flagged / missed; occlusion of the 3D image model | outputs of steps 11-15 (16), step-13 output (`encoder_ssl.pt`), caches, **new** code zip | ~15-30 min |
+| 18 | `step18_robustness_ood_uncertainty_policy.ipynb` | GPU T4 recommended | input and image perturbations (noise, receptor errors, missing data, scanner shift, ...); leave-one-cohort-out with local recalibration; OOD detection and domain shift; aleatoric vs epistemic uncertainty, learning curve, cohort heterogeneity (random effects); cost-weighted thresholds, a three-zone policy, coverage curve, safe operating envelope | same as step 17 | ~20-40 min |
+
+The new notebooks need the code zip made on 2026-12-01 or later (it contains `src/vitonly/robust18.py`); their
+setup cell stops with a clear message if an older zip is attached. Run `DEBUG = True` first. Each writes
+`results/<PERSON>/step17|18/RESULTS_step17|18.md`, starting with plain-language verdicts.
+
 ## Option: download on your laptop instead of step 1
 `python scripts/download_breastdcedl.py` downloads the full release into `datasets/BreastDCEDL/`. It resumes
 and checks md5, and that folder is ignored by git. Then upload it as one Dataset with the Kaggle CLI (see
