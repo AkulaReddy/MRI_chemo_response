@@ -23,7 +23,7 @@ Rank settings by **CV AUC on train** (5-fold, ~1,100 patients, much less noise),
 
 ## 2. Our runs so far (`vaib`, all on the old uint8 v1 caches)
 
-**Frozen-feature probe**: `results/vaib/probe_1019-0603/probe_results.csv`, 74 settings (MAE / DINOv2 ×
+**Frozen-feature probe**: `results/vaib/step04_frozen_probe/probe_results.csv`, 74 settings (MAE / DINOv2 ×
 9 normalisations × 2 crops × 2 poolings).
 
 | setting | CV AUC (train) | val AUC (95% CI) | within-cohort val |
