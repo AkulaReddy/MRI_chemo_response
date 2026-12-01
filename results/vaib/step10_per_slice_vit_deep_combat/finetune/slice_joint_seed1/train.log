@@ -1,0 +1,51 @@
+[16:41:37] run vo_dinov2_dinov2_b_slice_joint_tumor_s1_1028-1641_nogit | cuda | caches {'ispy1': 'v1 uint8 builder 1', 'ispy2': 'v1 uint8 builder 1', 'duke': 'v1 uint8 builder 1'} | norm slice_joint crop tumor slices mid | train 1098 (321 pCR) | val 177 (53 pCR) | trainable params 14.2M
+[16:41:54]   epoch  0 batch 34/137 loss 0.6348 (0.3 min)
+[16:42:09]   epoch  0 batch 68/137 loss 0.6357 (0.5 min)
+[16:42:25]   epoch  0 batch 102/137 loss 0.6265 (0.8 min)
+[16:42:39]   epoch  0 batch 136/137 loss 0.6334 (1.0 min)
+[16:42:39]   epoch  0 trained in 1.0 min; scoring val ...
+[16:42:52] epoch  0 (frozen) loss 0.6344 val AUC 0.583 AUPRC 0.343 | duke 0.45 ispy1 0.70 ispy2 0.58 | 141 slices/s, 1.2 min  *best
+[16:43:08]   epoch  1 batch 34/137 loss 0.6237 (0.3 min)
+[16:43:23]   epoch  1 batch 68/137 loss 0.6274 (0.5 min)
+[16:43:39]   epoch  1 batch 102/137 loss 0.6079 (0.8 min)
+[16:43:53]   epoch  1 batch 136/137 loss 0.6186 (1.0 min)
+[16:43:54]   epoch  1 trained in 1.0 min; scoring val ...
+[16:44:06] epoch  1 (frozen) loss 0.6181 val AUC 0.606 AUPRC 0.362 | duke 0.48 ispy1 0.72 ispy2 0.60 | 142 slices/s, 1.2 min  *best
+[16:44:24]   epoch  2 batch 34/137 loss 0.5901 (0.3 min)
+[16:44:40]   epoch  2 batch 68/137 loss 0.5904 (0.6 min)
+[16:44:55]   epoch  2 batch 102/137 loss 0.5950 (0.8 min)
+[16:45:11]   epoch  2 batch 136/137 loss 0.6100 (1.1 min)
+[16:45:11]   epoch  2 trained in 1.1 min; scoring val ...
+[16:45:23] epoch  2 loss 0.6109 val AUC 0.556 AUPRC 0.344 | duke 0.46 ispy1 0.55 ispy2 0.60 | 135 slices/s, 1.3 min
+[16:45:41]   epoch  3 batch 34/137 loss 0.5906 (0.3 min)
+[16:45:57]   epoch  3 batch 68/137 loss 0.6242 (0.6 min)
+[16:46:13]   epoch  3 batch 102/137 loss 0.6412 (0.8 min)
+[16:46:28]   epoch  3 batch 136/137 loss 0.6469 (1.1 min)
+[16:46:29]   epoch  3 trained in 1.1 min; scoring val ...
+[16:46:41] epoch  3 loss 0.6476 val AUC 0.555 AUPRC 0.330 | duke 0.44 ispy1 0.56 ispy2 0.61 | 134 slices/s, 1.3 min
+[16:46:58]   epoch  4 batch 34/137 loss 0.6009 (0.3 min)
+[16:47:13]   epoch  4 batch 68/137 loss 0.6206 (0.5 min)
+[16:47:29]   epoch  4 batch 102/137 loss 0.6087 (0.8 min)
+[16:47:45]   epoch  4 batch 136/137 loss 0.6036 (1.1 min)
+[16:47:46]   epoch  4 trained in 1.1 min; scoring val ...
+[16:47:58] epoch  4 loss 0.6023 val AUC 0.543 AUPRC 0.329 | duke 0.43 ispy1 0.52 ispy2 0.58 | 135 slices/s, 1.3 min
+[16:48:14]   epoch  5 batch 34/137 loss 0.6516 (0.3 min)
+[16:48:31]   epoch  5 batch 68/137 loss 0.6242 (0.5 min)
+[16:48:47]   epoch  5 batch 102/137 loss 0.5959 (0.8 min)
+[16:49:02]   epoch  5 batch 136/137 loss 0.5943 (1.1 min)
+[16:49:02]   epoch  5 trained in 1.1 min; scoring val ...
+[16:49:15] epoch  5 loss 0.5932 val AUC 0.563 AUPRC 0.337 | duke 0.44 ispy1 0.57 ispy2 0.62 | 136 slices/s, 1.3 min
+[16:49:32]   epoch  6 batch 34/137 loss 0.5823 (0.3 min)
+[16:49:48]   epoch  6 batch 68/137 loss 0.5568 (0.5 min)
+[16:50:04]   epoch  6 batch 102/137 loss 0.5546 (0.8 min)
+[16:50:19]   epoch  6 batch 136/137 loss 0.5662 (1.1 min)
+[16:50:20]   epoch  6 trained in 1.1 min; scoring val ...
+[16:50:32] epoch  6 loss 0.5643 val AUC 0.586 AUPRC 0.356 | duke 0.46 ispy1 0.60 ispy2 0.63 | 135 slices/s, 1.3 min
+[16:50:50]   epoch  7 batch 34/137 loss 0.4820 (0.3 min)
+[16:51:06]   epoch  7 batch 68/137 loss 0.5621 (0.6 min)
+[16:51:22]   epoch  7 batch 102/137 loss 0.5574 (0.8 min)
+[16:51:37]   epoch  7 batch 136/137 loss 0.5521 (1.1 min)
+[16:51:37]   epoch  7 trained in 1.1 min; scoring val ...
+[16:51:50] epoch  7 loss 0.5510 val AUC 0.592 AUPRC 0.364 | duke 0.45 ispy1 0.56 ispy2 0.66 | 134 slices/s, 1.3 min
+[16:51:50] early stop: no val AUC gain for 6 epochs
+[16:53:17] best epoch 1: val AUC 0.606 (95% CI 0.514-0.694), within-cohort 0.603, AUPRC 0.362, train AUC 0.631, 0.17 GPU-h
