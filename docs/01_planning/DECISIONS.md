@@ -1,7 +1,7 @@
 # Decisions Log
 
 Project: MNJ project #11, pCR prediction from breast DCE-MRI.
-Companion files: `IMPLEMENTATION_PLAN_FINAL.md` (what we build), `data_availability.md` (verified data facts).
+Companion files: `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md` (what we build), `docs/02_data/data_availability.md` (verified data facts).
 
 Terminology: "Option 1" = **Stage 1** (pre-treatment prediction, this project); "Option 2" = **Stage 2** (paired pre + post-chemo, future work). Earlier entries use the old names.
 
@@ -11,8 +11,8 @@ Each entry records what was decided, why, and what follows from it. Status is **
 
 ## D-001 Plan documents
 - **Date:** 2026-10-08 · **Status:** Accepted
-- **Decision:** `IMPLEMENTATION_PLAN_FINAL.md` is the only plan. It replaces three earlier draft plans (a v1 plan, an "Option 1" pre-treatment plan and an "Option 2" paired plan), which have been deleted. `data_availability.md` is the source of truth for data facts and overrides the plan; its Section 5 records what the drafts got wrong.
-- **Why:** The earlier plans had several wrong facts: the dataset size, "I-SPY2 missing", the split counts, "RGB-fused 2D images", the ViT backbone, and what the 0.85 means. They were corrected only in data_availability.md.
+- **Decision:** `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md` is the only plan. It replaces three earlier draft plans (a v1 plan, an "Option 1" pre-treatment plan and an "Option 2" paired plan), which have been deleted. `docs/02_data/data_availability.md` is the source of truth for data facts and overrides the plan; its Section 5 records what the drafts got wrong.
+- **Why:** The earlier plans had several wrong facts: the dataset size, "I-SPY2 missing", the split counts, "RGB-fused 2D images", the ViT backbone, and what the 0.85 means. They were corrected only in docs/02_data/data_availability.md.
 
 ## D-002 Scope: Option 1 first, Option 2 as a gated extension
 - **Date:** 2026-10-08 · **Status:** Superseded by D-019 (5-week timeline)
@@ -125,7 +125,7 @@ Each entry records what was decided, why, and what follows from it. Status is **
 ## D-014 Stage 2 inherits the split
 - **Date:** 2026-10-08 · **Status:** Accepted
 - **Decision:** In Stage 2, every I-SPY1/I-SPY2 patient keeps their D-003 assignment (train/val/test). All 869 labeled I-SPY2 pairs and the I-SPY1 pairs are in BreastDCEDL, so the assignment covers them all.
-- **Why:** It removes the 91-patient leakage risk noted in data_availability.md Section 4, so Stage 1 weights can initialise Stage 2.
+- **Why:** It removes the 91-patient leakage risk noted in docs/02_data/data_availability.md Section 4, so Stage 1 weights can initialise Stage 2.
 
 ## D-015 Nishizawa re-implementation
 - **Date:** 2026-10-08 · **Status:** Accepted
@@ -151,7 +151,7 @@ Each entry records what was decided, why, and what follows from it. Status is **
 ## D-017 Data download practice
 - **Date:** 2026-10-08 · **Status:** Accepted
 - **Decision:**
-  - Zenodo: resumable `curl -L -C -` plus md5 verification against data_availability.md.
+  - Zenodo: resumable `curl -L -C -` plus md5 verification against docs/02_data/data_availability.md.
   - GitHub: fetch individual files from `raw.githubusercontent.com`; never clone the BreastDCEDL repo (1.27 GB, mostly sample DICOM).
   - Extract archives into their own empty directories.
   - Scripts that read downloaded data run from outside those directories (`python -I` where possible).
@@ -163,7 +163,7 @@ Each entry records what was decided, why, and what follows from it. Status is **
 - **Date:** 2026-10-08 · **Status:** Accepted (the user confirmed 5 weeks for the whole project)
 - **Decision:**
   - **Stage 1 (pre-treatment) is the whole project.**
-  - **Stage 2 (paired pre + post-chemo) becomes documented future work.** Its deliverable is a design note plus the feasibility counts already verified in data_availability.md (about 870 labeled I-SPY2 pairs + 148–171 I-SPY1). No TCIA DICOM processing.
+  - **Stage 2 (paired pre + post-chemo) becomes documented future work.** Its deliverable is a design note plus the feasibility counts already verified in docs/02_data/data_availability.md (about 870 labeled I-SPY2 pairs + 148–171 I-SPY1). No TCIA DICOM processing.
   - **Core (must ship):** B0, B1, B3, B4, F1, F2. Also Module 1 *inference* with the MAMA-MIA pretrained nnU-Net on a leakage-free subset, the single test evaluation with CIs and DeLong, per-cohort/subtype and calibration results, explainability figures, `infer.py`, and the report.
   - **Stretch (only if ahead of schedule):**
     - B2 (BreastDCEDL-style RF with treatment arm + MammaPrint);
@@ -201,7 +201,7 @@ Each entry records what was decided, why, and what follows from it. Status is **
   - **Person C** owns Module 1 + the deployment test, B5, leave-one-cohort-out, explainability, and the second-machine test of `infer.py`.
   - B and C run code from tagged releases in Kaggle notebooks, and commit only to `results/` and `docs/report/`.
   - Week-1 Zenodo downloads are split by cohort: A takes I-SPY1 + models, B takes I-SPY2, C takes Duke.
-  - Handoffs H1–H14 and their due dates are in `docs/team/TEAM_OVERVIEW.md`.
+  - Handoffs H1–H14 and their due dates are in `docs/01_planning/team/TEAM_OVERVIEW.md`.
 - **Why:**
   - Three Kaggle accounts give about 90 GPU-h/week, so GPU time stops being the bottleneck.
   - A single code owner keeps one consistent codebase, which matters because others only run it.

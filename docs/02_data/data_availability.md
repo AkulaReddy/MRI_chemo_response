@@ -1,9 +1,9 @@
 # Data Availability — Verified Findings
 
 **Checked:** 2026-10-06, live queries from the student's Windows machine (not a cloud sandbox). All sources below were reachable from here.
-**Plan:** `IMPLEMENTATION_PLAN_FINAL.md`; decisions in `docs/DECISIONS.md`.
+**Plan:** `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md`; decisions in `docs/01_planning/DECISIONS.md`.
 **Updated:** 2026-10-08 with findings from the BreastDCEDL Scientific Data paper (2026), the BreastDCEDL arXiv paper (2506.12190v3), Nishizawa et al. (2025) and the Nishizawa GitHub code. See Section 6.
-**Context:** MNJ project #11, pCR prediction from breast DCE-MRI. **Terminology:** "Option 1" below = Stage 1 (pre-treatment prediction, this project); "Option 2" = Stage 2 (paired pre + post-chemo, future work). The earlier draft plans this file corrects (Section 5) have been deleted; `IMPLEMENTATION_PLAN_FINAL.md` is the only plan.
+**Context:** MNJ project #11, pCR prediction from breast DCE-MRI. **Terminology:** "Option 1" below = Stage 1 (pre-treatment prediction, this project); "Option 2" = Stage 2 (paired pre + post-chemo, future work). The earlier draft plans this file corrects (Section 5) have been deleted; `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md` is the only plan.
 
 This file overrides the plan wherever they disagree.
 

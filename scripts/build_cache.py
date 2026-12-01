@@ -22,7 +22,7 @@ kept (no resampling between slices), so the number of tumour slices differs betw
 
 Coordinates: the CSV in-plane box (`sraw/eraw/scol/ecol`, [start, end)) matches the masks. The CSV
 box is in the original `n_xy` image; larger originals (e.g. 512) were cropped to a 256 window centred
-on the box, so the box is shifted by that window (see challenges.md) and, where a mask exists,
+on the box, so the box is shifted by that window (see docs/02_data/challenges.md) and, where a mask exists,
 replaced by the mask's box. The CSV
 z-range is used only if the volume depth equals `n_z`; otherwise (I-SPY volumes cropped in z, seen in
 the demo archive) the mask's z-range is used. Missing CSV phase files fall back to the nearest

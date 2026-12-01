@@ -555,7 +555,7 @@ display(pd.DataFrame(rows))
 NOTEBOOKS["14_v3_enhancement.ipynb"] = [
     md("""# 14 Native slices (cache v3) and relative-enhancement input (GPU)
 Same machinery as `11_sweep`. Every run: DINOv2 ViT-B/14, top 2 blocks trained, dropout 0.5, all cohorts.
-Two questions (see `docs/ideas.md`, items 6 and 13):
+Two questions (see `docs/01_planning/ideas.md`, items 6 and 13):
 1. **Does resampling between slices matter?** v2 = 2 mm slices, v3 = native slices (both 0.7 mm in-plane).
 2. **Does a scanner-independent input help?** `enhancement` = early, (early - pre)/pre, (late - pre)/pre.
 
@@ -597,7 +597,7 @@ PUSH_RESULTS = True               # commit results/<PERSON>/<sweep id>/ (small f
 # 15_3d: using 3D information - slice attention (A), 2.5D input (B), 3D ResNet-18 on slice blocks (C)
 NOTEBOOKS["15_3d.ipynb"] = [
     md("""# 15 Using 3D information: slice attention, 2.5D input, 3D CNN (GPU)
-Same machinery as `11_sweep`; all runs on cache v2, dropout 0.5, seeds 0 and 1 (`docs/ideas.md`, item 11).
+Same machinery as `11_sweep`; all runs on cache v2, dropout 0.5, seeds 0 and 1 (`docs/01_planning/ideas.md`, item 11).
 The **first entry is the baseline**: the current best 2D model, which encodes every slice alone and averages.
 - `dinov2_early`: DINOv2, early phase, mean of slice scores (baseline, 2D);
 - `dinov2_slice_attn` (**A**): the same encoder, but a small transformer over the slice features and their

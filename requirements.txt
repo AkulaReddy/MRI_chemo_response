@@ -1,14 +1,32 @@
-# Local development (project laptop). Training runs on Kaggle (requirements-kaggle.txt).
+# Python dependencies. Install with:  pip install -r requirements.txt
+# Training runs on Kaggle (see requirements-kaggle.txt); this file is for a local machine and the tests.
+
+# Core
 torch>=2.2
 torchvision>=0.17
 transformers>=4.40
-nibabel>=5.0
 numpy>=1.24
 pandas>=2.0
-scikit-learn>=1.3
 scipy>=1.10
+scikit-learn>=1.3
 scikit-image>=0.21
+statsmodels>=0.14
 matplotlib>=3.7
 pyyaml>=6.0
 tqdm
+
+# MRI input / preprocessing
+nibabel>=5.0
+SimpleITK>=2.3          # N4 bias-field correction (step 11)
+
+# Final model learners (step 15)
+interpret>=0.5          # Explainable Boosting Machine
+lightgbm>=4.0           # monotone gradient boosting
+
+# Tests
 pytest
+
+# Optional
+# open_clip_torch       # extra foundation-model encoders (step 16)
+# tabpfn                # optional learner in step 15 (needs a Hugging Face token)
+# python-pptx           # rebuilding the poster (kaggle/vaib/ppt/build_poster.py)

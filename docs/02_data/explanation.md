@@ -1,8 +1,8 @@
 # How the pipeline works: explanations
 
 Reference notes on how the data is prepared and what the model actually receives.
-Code: [src/data/resample.py](../src/data/resample.py), [scripts/build_cache.py](../scripts/build_cache.py),
-[src/models/fusion.py](../src/models/fusion.py).
+Code: [src/data/resample.py](../../src/data/resample.py), [scripts/build_cache.py](../../scripts/build_cache.py),
+[src/models/fusion.py](../../src/models/fusion.py).
 
 1. [The model input: from MRI slices to ViT patches](#1-the-model-input-from-mri-slices-to-vit-patches)
 2. [Interpolation: how the cache is resampled](#2-interpolation-how-the-cache-is-resampled)
@@ -155,7 +155,7 @@ per slice, and the 8 slice scores are averaged into one pCR prediction per patie
 ## 2. Interpolation: how the cache is resampled
 
 We use **trilinear interpolation** with a **Gaussian anti-aliasing filter** before any downsampling.
-The code is in [src/data/resample.py](../src/data/resample.py), built on SciPy.
+The code is in [src/data/resample.py](../../src/data/resample.py), built on SciPy.
 
 ### 2.1 Interpolation: trilinear (linear in 3D)
 
@@ -223,8 +223,8 @@ ndimage.gaussian_filter(sub, sigma, ...)
 
 Slice thickness is normalised by **resampling along the slice axis (z)**, in the same step as the
 in-plane resampling to 0.7 mm (section 2). The functions are `tumour_z_grid` and `resample` in
-[src/data/resample.py](../src/data/resample.py), called from
-[scripts/build_cache.py](../scripts/build_cache.py).
+[src/data/resample.py](../../src/data/resample.py), called from
+[scripts/build_cache.py](../../scripts/build_cache.py).
 
 ### Step 1: place new slices every 2.0 mm across the tumour
 
@@ -282,4 +282,4 @@ many near-duplicate slices and thick-slice scans few. Now it's 15 for everyone.
   we only need consistent in-plane detail and a consistent slice step. Going to 0.7 mm in z would
   triple the slice count without adding real information.
 - **Under review.** Whether to resample z at all is still open: for the 2D models it may be unnecessary.
-  An ablation with native slices (cache v3) is planned; see [ideas.md](ideas.md), item 13.
+  An ablation with native slices (cache v3) is planned; see [ideas.md](../01_planning/ideas.md), item 13.

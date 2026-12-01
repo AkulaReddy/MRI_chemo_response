@@ -1,4 +1,4 @@
-"""Hand-made tumour features from one cache file (radiomics baseline, docs/ideas.md items 12 and 17).
+"""Hand-made tumour features from one cache file (radiomics baseline, docs/01_planning/ideas.md items 12 and 17).
 
 Every feature is computed in 3D over the whole tumour (all its slices), including the texture
 (13-direction 3D GLCM; up to d1.10 the GLCM was 2D per slice, features `glcm_*`).

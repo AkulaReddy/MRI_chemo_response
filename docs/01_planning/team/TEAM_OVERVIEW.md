@@ -2,7 +2,7 @@
 
 **Version 2 (2026-10-08):** two parallel training tracks from day 1; downloads overnight on day 0 (D-022).
 Read this first, then your own plan: `PLAN_PERSON_A.md`, `PLAN_PERSON_B.md` or `PLAN_PERSON_C.md`.
-Background: `../../IMPLEMENTATION_PLAN_FINAL.md` (what we build) and `../DECISIONS.md` (why; cited as D-xxx).
+Background: `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md` (what we build) and `../DECISIONS.md` (why; cited as D-xxx).
 
 **Days are counted from Day 0 = Thu 2026-10-08 (today).** Day 34 is the end of week 5. Replace "Person A/B/C" with names.
 

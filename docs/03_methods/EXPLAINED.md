@@ -1,8 +1,8 @@
 # BreastDCEDL from A to Z, and why the ViT-only model failed (branch `vaib`)
 
 Written 2026-10-18. Numbers marked *(demo)* were measured on the 7-patient Zenodo demo archive, downloaded and
-processed locally with this repo's code. Everything else comes from the papers, `data_availability.md`,
-`challenges.md` and the team's logged runs in `results/`.
+processed locally with this repo's code. Everything else comes from the papers, `docs/02_data/data_availability.md`,
+`docs/02_data/challenges.md` and the team's logged runs in `results/`.
 
 ## 1. The question
 Predict **pathologic complete response (pCR)**, meaning no invasive cancer left at surgery after neoadjuvant
@@ -24,7 +24,7 @@ reach it.
   and built slice caches from it (`mnj-cache-*`).
 - **Post-chemo scans** (needed for the Nishizawa-style pre + post model): not in BreastDCEDL, which is
   pre-treatment only. They come from TCIA I-SPY2 / ACRIN-6698 (T0 baseline + T3 pre-surgery, ~870 labeled pairs)
-  and I-SPY1. The NBIA API is anonymous; see `data_availability.md` §4. MAMA-MIA (Synapse, free login) has
+  and I-SPY1. The NBIA API is anonymous; see `docs/02_data/data_availability.md` §4. MAMA-MIA (Synapse, free login) has
   expert segmentations and nnU-Net weights.
 
 ## 3. What is in the data
@@ -42,7 +42,7 @@ reach it.
   (`slice_thick`, 0.8–4 mm) are in the CSV.
 - **Metadata CSV:** labels, HR/HER2, age, race, menopause, phase indices (`pre`, `post_early`, `post_late`),
   tumour box (`sraw/eraw/scol/ecol`, `mask_start/mask_end`) and the **split** (`test`: 0 train, 2 val, 1 test →
-  1,099 / 177 / 176 labeled). The box is in the *original* `n_xy` image's pixels; `challenges.md` item 3
+  1,099 / 177 / 176 labeled). The box is in the *original* `n_xy` image's pixels; `docs/02_data/challenges.md` item 3
   explains the shift this needs.
 - Intensities differ by orders of magnitude between scanners: the mean pre-contrast foreground ranged
   **17 to 543** across the 7 demo patients. *(demo)*
@@ -95,7 +95,7 @@ Causes found (all in the input, none in the training code):
 | **Edge slices** | all tumour slices were used, including the end slices that hold only a sliver of tumour | label noise at the slice level |
 
 Also: the published 0.72 / 0.78 (arXiv Table 2) came from an unreleased model on a 175-patient set that matches
-no released split, and the shipped weights have an RGB bug (`data_availability.md` §6.4). Realistic image-only
+no released split, and the shipped weights have an RGB bug (`docs/02_data/data_availability.md` §6.4). Realistic image-only
 targets from the literature are ~0.65–0.72 (Nishizawa MRI-only: 0.68 internal).
 
 ## 7. What branch `vaib` adds (nothing existing is changed)
@@ -134,4 +134,4 @@ from TCIA I-SPY2, a 3D ResNet-50 per scan, and attention fusion with HR/HER2/age
 internal 0.73 (I-SPY2), external 0.71 (I-SPY1). Clinical-only reached 0.71 externally, so imaging added little
 there. The post-chemo scan answers "is there residual tumour?", which is easier than predicting response before
 treatment. It needs the TCIA download (DICOM, pre + post), not BreastDCEDL. Feasibility counts and the leakage
-caveat (91 paired I-SPY2 patients are in BreastDCEDL's test split) are in `data_availability.md` §4 and plan §9.
+caveat (91 paired I-SPY2 patients are in BreastDCEDL's test split) are in `docs/02_data/data_availability.md` §4 and plan §9.

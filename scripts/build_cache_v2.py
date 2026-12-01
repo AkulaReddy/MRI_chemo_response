@@ -17,7 +17,7 @@ Per patient `<pid>.npz`:
     fg_stats   (3, 3) per-phase mean, std, median over the pre-contrast foreground (raw units)
     t0, t1, z_offset, bbox (y0, y1, x0, x1), crop_origin, phases (used), spacing (xy, z), mask (I-SPY)
 plus `cache_index.csv` (one QC row per patient, same columns as v1 where they apply) and `cache_meta.json`
-with `"format": "v2"`. Tumour location follows build_cache.py exactly (see challenges.md, item 3).
+with `"format": "v2"`. Tumour location follows build_cache.py exactly (see docs/02_data/challenges.md, item 3).
 """
 from __future__ import annotations
 

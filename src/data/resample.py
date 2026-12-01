@@ -1,4 +1,4 @@
-"""Resampling to a fixed physical grid around the tumour (builder v2, see challenges.md / EDA C8).
+"""Resampling to a fixed physical grid around the tumour (builder v2, see docs/02_data/challenges.md / EDA C8).
 
 Every patient is resampled to the same voxel size (default 2.0 mm between slices, 0.7 mm in-plane),
 on a window centred on the tumour box. The ViT then sees tumours at the same physical scale in every

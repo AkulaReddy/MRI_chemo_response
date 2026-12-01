@@ -245,4 +245,4 @@ flaw, described below.
 - `14_v3_enhancement`: v2 vs v3 and the relative-enhancement input, DINOv2, 2 seeds each.
 - **Still to do:** F1/F2 fusion on cache v2.
 
-See `docs/ideas.md` for the reasoning behind each experiment.
+See `docs/01_planning/ideas.md` for the reasoning behind each experiment.

@@ -1,8 +1,11 @@
-# Branch `vaib`: run the improved ViT-only pipeline on Kaggle with the FULL real dataset
+# Main pipeline (steps 0-18): how to run it on Kaggle with the full dataset
+
+An overview of all steps is in the [main README](../../README.md#6-pipeline-the-notebooks-in-order). The
+poster and its source files are in [`ppt/`](ppt/).
 
 Everything here runs on the **real BreastDCEDL data**: all 2,070 patients, of which 1,452 have pCR labels.
 Synthetic data is used only by the local unit tests (`tests/`), which need no download. Background and
-findings: `docs/vaib/EXPLAINED.md`. The team's `kaggle/*.ipynb` are unchanged.
+findings: `docs/03_methods/EXPLAINED.md`. The team's `kaggle/*.ipynb` are unchanged.
 
 ## What goes to Kaggle
 **Notebooks.** Upload with Kaggle -> Create -> New Notebook -> File -> Import Notebook.
@@ -80,7 +83,7 @@ Run each with `DEBUG = True` first (minutes), then `DEBUG = False` + Save & Run 
 
 ## Steps 9-10: the professor's suggestions (2026-10-28)
 ComBat harmonisation, 2D / 3D / temporal (per-slice kinetic) features, and per-slice normalisation.
-Background, interpretation and the result tables to fill in: `docs/vaib/RESULTS.md`.
+Background, interpretation and the result tables to fill in: `docs/04_results/steps_4_to_10_results.md`.
 
 | step | notebook | accelerator | what it does | attach | time |
 |---|---|---|---|---|---|
@@ -93,7 +96,7 @@ every configuration), and print a failed patient or run without stopping the res
 Each writes `results/<PERSON>/step9|10/RESULTS_step9|10.md` with the tables ready to paste.
 
 ## Steps 11-13: three new pipelines after steps 9-10 (2026-11-04)
-Rationale, design and how to defend each one: `docs/vaib/STEPS_11_13.md`. All three share one evaluation
+Rationale, design and how to defend each one: `docs/03_methods/STEPS_11_13.md`. All three share one evaluation
 (`src/vitonly/rcv.py`: 5 x repeated 5-fold CV with an inner CV for C, out-of-fold AUC on all train patients, per
 subtype and per cohort, paired tests), so their numbers are comparable.
 
@@ -114,7 +117,7 @@ Checked locally (2026-11-04): steps 11-13 executed cell by cell (SETUP replaced,
 
 ## Steps 17-18: explainability, fairness, robustness, uncertainty and the decision policy (2026-12-01)
 Answers the professor's list (right patient? equitable across groups? robust to noise? out of distribution? why
-uncertain? threshold? how far to defer?). Rationale, definitions and how to defend each choice: `docs/vaib/STEPS_17_18.md`.
+uncertain? threshold? how far to defer?). Rationale, definitions and how to defend each choice: `docs/03_methods/STEPS_17_18.md`.
 Neither step trains a bigger model: they audit the models of steps 9-16 from their saved OOF / val predictions.
 
 | step | notebook | accelerator | what it does | attach | time (estimate) |

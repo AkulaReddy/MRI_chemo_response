@@ -1,8 +1,8 @@
 # Implementation Plan (Final): pCR Prediction from Breast DCE-MRI
 
 **Project:** individual capstone, MNJ Institute of Oncology project #11 ("MRI-Based Assessment of Chemo Response").
-**Version:** 1.2, 2026-10-08. **5-week timeline** (D-019); training on Kaggle (D-020); **3-person split, parallel tracks from day 1** (D-021, D-022); see `docs/team/`. This is the only plan: it consolidates and replaces all earlier draft plans (D-001). In the decision log and data notes, "Option 1" means Stage 1 and "Option 2" means Stage 2.
-**Read with:** `data_availability.md` (verified data facts; it wins any disagreement) and `docs/DECISIONS.md` (the reasoning behind each choice, cited here as D-xxx).
+**Version:** 1.2, 2026-10-08. **5-week timeline** (D-019); training on Kaggle (D-020); **3-person split, parallel tracks from day 1** (D-021, D-022); see `docs/01_planning/team/`. This is the only plan: it consolidates and replaces all earlier draft plans (D-001). In the decision log and data notes, "Option 1" means Stage 1 and "Option 2" means Stage 2.
+**Read with:** `docs/02_data/data_availability.md` (verified data facts; it wins any disagreement) and `docs/01_planning/DECISIONS.md` (the reasoning behind each choice, cited here as D-xxx).
 
 ---
 
@@ -29,7 +29,7 @@ Every Stage 1 deliverable states plainly: *"This predicts response before treatm
 
 ## 2. Facts that shape the design
 
-Details and sources are in data_availability.md.
+Details and sources are in docs/02_data/data_availability.md.
 
 - BreastDCEDL ships **3D NIfTI per DCE phase**, raw intensity (float64), with no normalisation. We build the RGB slices ourselves.
 - Zenodo min_crop volumes are **256×256 in-plane crops around the tumor for every cohort**. Full-field-of-view (FOV) images come from TCIA BreastDCEDL-ISPY2 full-res (about 38 GB), MAMA-MIA, or the older `BreastDCEDL_spy1.zip`.
@@ -172,7 +172,7 @@ Sanity check of the shipped BreastDCEDL weights: run them on our uint8 inputs fo
 
 ```
 TIAIH_porj/
-  IMPLEMENTATION_PLAN_FINAL.md   data_availability.md   README.md   requirements.txt   requirements-kaggle.txt
+  docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md   docs/02_data/data_availability.md   README.md   requirements.txt   requirements-kaggle.txt
   docs/        DECISIONS.md  DATA_NOTES.md  RESULTS_val.md  RESULTS.md
                team/ TEAM_OVERVIEW.md  PLAN_PERSON_A.md  PLAN_PERSON_B.md  PLAN_PERSON_C.md
                report/ (report sections, one file per author/section)
@@ -207,7 +207,7 @@ Dependencies: torch, torchvision, transformers, timm, nibabel, SimpleITK, numpy,
 
 ## 8. Schedule (5 weeks, 3 people)
 
-Day 0 = Thu 2026-10-08. Per-person tasks, handoffs (H0–H12) and fallbacks are in `docs/team/`; this is the combined view (D-022).
+Day 0 = Thu 2026-10-08. Per-person tasks, handoffs (H0–H12) and fallbacks are in `docs/01_planning/team/`; this is the combined view (D-022).
 
 | Days | A (code owner) | B (image-only track) | C (fusion track) |
 |---|---|---|---|
@@ -237,7 +237,7 @@ Rules:
 ## 9. Stage 2: paired pre + post-chemo (future work, design note only)
 
 This is not implemented in the 5 weeks (D-019). The deliverable (Person A, days 22–24) is a 1–2 page design note containing:
-- **Feasibility, already verified** (data_availability.md Section 4): about 870 labeled I-SPY2 pairs (T0 + T3) and 148–171 I-SPY1 pairs. Still to check: DCE-series presence, DCE-only download size, image download without login, and pCR-definition consistency.
+- **Feasibility, already verified** (docs/02_data/data_availability.md Section 4): about 870 labeled I-SPY2 pairs (T0 + T3) and 148–171 I-SPY1 pairs. Still to check: DCE-series presence, DCE-only download size, image download without login, and pCR-definition consistency.
 - **Split:** inherit D-003 per patient (D-014). This lets Stage 1 weights initialise Stage 2 without leakage.
 - **Pipeline:**
   - TCIA → NIfTI by process-and-discard.
@@ -271,7 +271,7 @@ This is not implemented in the 5 weeks (D-019). The deliverable (Person A, days 
 | Receptor definition differences across cohorts | per-cohort calibration; noted in the report |
 | Kaggle time and disk limits | uint8 npz cache, checkpoints saved to a Kaggle Dataset, resumable training |
 | Zenodo / GitHub / TCIA download slowness | resumable downloads; fetch single files; mirror once |
-| 5-week deadline | parallel tracks; handoff table with fallbacks (`docs/team/`); cut stretch first; days 25–34 are buffer |
+| 5-week deadline | parallel tracks; handoff table with fallbacks (`docs/01_planning/team/`); cut stretch first; days 25–34 are buffer |
 | Code owner (A) is a single point of failure | small tagged releases; B and C report errors with logs; core code is written on day 0 |
 | Zenodo throttling (13 KB/s locally) | overnight Kaggle downloads, one cohort per person; `RESUME_FROM` if a run hits the 12 h limit; develop on I-SPY1 first |
 | Misframing vs the MNJ brief | the framing sentence in Section 1 goes in every deliverable |
@@ -281,7 +281,7 @@ This is not implemented in the 5 weeks (D-019). The deliverable (Person A, days 
 1. Day 1: did the overnight downloads finish, and at what speed (D-020)?
 2. Day 1: slice axis and orientation per cohort; whether the CSV coordinates match the min_crop volumes; whether `BreastDCEDL_spy1.zip` is full FOV (only if needed for M1).
 3. Day 7: the MAMA-MIA ID format and its overlap with our split (sets the M1 evaluation size).
-4. Stage 2 feasibility items, for the design note only (data_availability.md Section 4).
+4. Stage 2 feasibility items, for the design note only (docs/02_data/data_availability.md Section 4).
 
 ## 13. Deliverables
 

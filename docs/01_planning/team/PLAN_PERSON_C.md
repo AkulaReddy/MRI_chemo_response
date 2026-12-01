@@ -3,7 +3,7 @@
 **Machine:** your Kaggle account (about 30 GPU-h/week).
 **You own:** **F1** and **F2** (end-to-end ViT + clinical fusion, the project's main contribution), their ablations, the frozen F2 with 3 seeds, the F2-from-B3 ablation; **explainability**; the second-machine test of `infer.py`; the Duke data; report sections on fusion and explainability.
 **You do not:** edit code (send errors to A); touch the test set.
-**Read first:** `TEAM_OVERVIEW.md`; plan Section 4 (M3 fusion) and Section 5 of `../../IMPLEMENTATION_PLAN_FINAL.md`; `../DECISIONS.md` D-008, D-013.
+**Read first:** `TEAM_OVERVIEW.md`; plan Section 4 (M3 fusion) and Section 5 of `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md`; `../DECISIONS.md` D-008, D-013.
 
 **You do not wait for B.** F1 and F2 start from the same `facebook/vit-mae-base` weights as B3, so your track runs in parallel from day 1.
 

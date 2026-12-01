@@ -1,4 +1,4 @@
-"""Radiomics baselines (docs/ideas.md items 3, 12, 17): subtype lookup, radiomics, radiomics + subtype,
+"""Radiomics baselines (docs/01_planning/ideas.md items 3, 12, 17): subtype lookup, radiomics, radiomics + subtype,
 with and without ComBat harmonisation. Fitted on train, scored on val. CPU, under a minute.
 
     python -m src.baselines.radiomics --features results/A/radiomics_<id>/features.csv [--out results/A]

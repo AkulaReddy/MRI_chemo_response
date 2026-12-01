@@ -307,7 +307,7 @@ offset distort the intensity ratios.
 
 ### 2026-10-28: radiomics result and a ComBat pitfall
 
-- **Results** (details in `docs/results.md`, section 8):
+- **Results** (details in `docs/04_results/results_log.md`, section 8):
   - radiomics only: 0.63;
   - radiomics + subtype: 0.70, the best so far but not significant vs subtype (+0.04);
   - ComBat removes the batch signal but does not change AUC.

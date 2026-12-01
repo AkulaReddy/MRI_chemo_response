@@ -3,7 +3,7 @@
 **Machine:** your Kaggle account (about 30 GPU-h/week); Synapse account by day 5.
 **You own:** **B3** (ViT image-only), B4 exports, **B5** (Nishizawa 3D CNN), **leave-one-cohort-out**, **Module 1 inference** and the **deployment test**; the I-SPY2 data; report sections on the image-only models, the localization and robustness.
 **You do not:** edit code (send errors to A); touch the test set.
-**Read first:** `TEAM_OVERVIEW.md`; plan Sections 3–5 of `../../IMPLEMENTATION_PLAN_FINAL.md`.
+**Read first:** `TEAM_OVERVIEW.md`; plan Sections 3–5 of `docs/01_planning/IMPLEMENTATION_PLAN_FINAL.md`.
 
 **Running code:** use `kaggle/<nn>_*.ipynb` and set the parameter cell (`GIT_TAG`, `CONFIG`, `SEED`). For GPU work, choose T4×2 or P100 with Internet on, and attach the cache Datasets. After a run, save the weights as `mnj-w-<run_id>`, commit `results/B/<run_id>/`, and post the val AUC and GPU-h.
 

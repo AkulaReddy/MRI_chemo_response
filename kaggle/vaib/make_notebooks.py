@@ -226,7 +226,7 @@ if mask is not None:
     z0, z1 = z.min(), z.max() + 1
     yy, xx = np.nonzero(mask.any(0))
     box = (yy.min(), yy.max() + 1, xx.min(), xx.max() + 1)
-else:   # Duke: boxes only. The CSV box is in the original n_xy image (see challenges.md); fine when n_xy == 256
+else:   # Duke: boxes only. The CSV box is in the original n_xy image (see docs/02_data/challenges.md); fine when n_xy == 256
     z0, z1, box = int(r.mask_start), int(r.mask_end), (int(r.sraw), int(r.eraw), int(r.scol), int(r.ecol))
 print(f"tumour: slices {z0}-{z1} of {vols[0].shape[0]}, box rows {box[0]}-{box[1]} cols {box[2]}-{box[3]}")
 '''),
@@ -1693,7 +1693,7 @@ ATTACH_NEW = """**+ Add Input**:
 
 Run with `DEBUG = True` first (a few minutes, 40 patients per split) to check the notebook, then `DEBUG = False`
 with **Save Version -> Save & Run All (Commit)**. Every step prints a timestamped `[...]` line. Results: Output tab,
-`results/<PERSON>/<step>/`. Background and rationale: `docs/vaib/STEPS_11_13.md`."""
+`results/<PERSON>/<step>/`. Background and rationale: `docs/03_methods/STEPS_11_13.md`."""
 
 COMPARE_TEAM = r'''# ---- the best configurations against the team's models on val (paired DeLong vs the subtype lookup) ----
 def as_preds(frame, col):
@@ -2060,7 +2060,7 @@ SETUP_1415 = (SETUP_NEW.replace('NEEDS = "src/vitonly/rcv.py"               # th
               .replace("steps 11-13", "steps 14-15").replace("2026-11-04", "2026-11-18"))
 assert 'src/vitonly/trust.py' in SETUP_1415
 ATTACH_1415 = (ATTACH_NEW.replace("steps 11-13", "steps 14-15").replace("2026-11-04", "2026-11-18")
-               .replace("docs/vaib/STEPS_11_13.md", "docs/vaib/STEPS_14_15.md"))
+               .replace("docs/03_methods/STEPS_11_13.md", "docs/03_methods/STEPS_14_15.md"))
 
 NB14 = [
     md("""# Step 14: clinical-offset residual 3D CNN (GPU T4, ~1.5-2.5 h)
@@ -2277,23 +2277,23 @@ say(f"wrote {OUT}/RESULTS_step15.md (the full trust report) -- download it from 
 PREVIOUS_MODELS = r'''# ==== every earlier model, from the team's result files and docs (NOT re-run here; edit if a number changes) ====
 # group, model, input, OOF AUC (train, repeated CV), val AUC, val CI low, val CI high, source
 PREVIOUS = pd.DataFrame([
-    ("clinical", "Subtype lookup (HR/HER2, 3 rows)", "clinical", 0.627, 0.662, 0.58, 0.74, "docs/results.md 2; step 11"),
+    ("clinical", "Subtype lookup (HR/HER2, 3 rows)", "clinical", 0.627, 0.662, 0.58, 0.74, "docs/04_results/results_log.md 2; step 11"),
     ("clinical", "B0 logistic regression", "clinical", np.nan, 0.639, 0.55, 0.73, "results/A/b0_lr_s0"),
     ("clinical", "B1 logistic regression", "clinical + box size", np.nan, 0.653, 0.57, 0.74, "results/A/b1_lr_s0"),
     ("clinical", "Clinical, 10 variables (step 13)", "clinical", 0.688, 0.649, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4b"),
     ("clinical", "Clinical + tumour volume (step 13)", "clinical + volume", 0.696, 0.656, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4b"),
-    ("image only", "B3 MAE ViT fine-tuned (cache v2)", "image", np.nan, 0.559, 0.47, 0.65, "docs/results.md 4"),
-    ("image only", "Supervised ImageNet ViT fine-tuned", "image", np.nan, 0.538, np.nan, np.nan, "docs/results.md 4a"),
-    ("image only", "DINOv2 fine-tuned, early phase", "image", np.nan, 0.608, 0.52, 0.70, "docs/results.md 4b"),
-    ("image only", "ResNet-18 fine-tuned, early phase", "image", np.nan, 0.626, 0.54, 0.72, "docs/results.md 4b (1-epoch spike)"),
+    ("image only", "B3 MAE ViT fine-tuned (cache v2)", "image", np.nan, 0.559, 0.47, 0.65, "docs/04_results/results_log.md 4"),
+    ("image only", "Supervised ImageNet ViT fine-tuned", "image", np.nan, 0.538, np.nan, np.nan, "docs/04_results/results_log.md 4a"),
+    ("image only", "DINOv2 fine-tuned, early phase", "image", np.nan, 0.608, 0.52, 0.70, "docs/04_results/results_log.md 4b"),
+    ("image only", "ResNet-18 fine-tuned, early phase", "image", np.nan, 0.626, 0.54, 0.72, "docs/04_results/results_log.md 4b (1-epoch spike)"),
     ("image only", "Fine-tuned DINOv2 (step 10)", "image", np.nan, 0.611, np.nan, np.nan, "STEPS_11_13 1"),
-    ("image only", "Radiomics only (29 features)", "image features", np.nan, 0.631, 0.54, 0.72, "docs/results.md 8"),
+    ("image only", "Radiomics only (29 features)", "image features", np.nan, 0.631, 0.54, 0.72, "docs/04_results/results_log.md 8"),
     ("image only", "Frozen DINOv2, all slices (step 11 vit_all)", "image", 0.597, 0.547, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 2"),
     ("image only", "Medical Slice Transformer (step 12, mst_noaux)", "image", 0.618, 0.580, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 3"),
     ("image only", "SimCLR 3D CNN (step 13)", "image", 0.582, 0.577, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4a"),
-    ("image + clinical", "F1 concat fusion (old v1 cache)", "image + clinical", np.nan, 0.678, 0.59, 0.76, "docs/results.md 3"),
-    ("image + clinical", "F2 attention fusion (old v1 cache)", "image + clinical", np.nan, 0.690, 0.60, 0.77, "docs/results.md 3"),
-    ("image + clinical", "Radiomics + subtype", "image features + subtype", np.nan, 0.700, 0.62, 0.78, "docs/results.md 8"),
+    ("image + clinical", "F1 concat fusion (old v1 cache)", "image + clinical", np.nan, 0.678, 0.59, 0.76, "docs/04_results/results_log.md 3"),
+    ("image + clinical", "F2 attention fusion (old v1 cache)", "image + clinical", np.nan, 0.690, 0.60, 0.77, "docs/04_results/results_log.md 3"),
+    ("image + clinical", "Radiomics + subtype", "image features + subtype", np.nan, 0.700, 0.62, 0.78, "docs/04_results/results_log.md 8"),
     ("image + clinical", "kin16 + subtype + ComBat (step 9)", "image features + subtype", np.nan, 0.673, np.nan, np.nan, "STEPS_11_13 1"),
     ("image + clinical", "Frozen DINOv2 + subtype (step 11)", "image + subtype", 0.694, 0.630, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 2"),
     ("image + clinical", "SimCLR 3D + subtype, ComBat (step 13)", "image + subtype", 0.691, 0.674, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4a"),
@@ -2597,7 +2597,7 @@ SETUP_1718 = (SETUP_NEW.replace(_OLD_NEEDS, 'NEEDS = "src/vitonly/robust18.py"  
               .replace("steps 11-13 code", "steps 17-18 code"))
 assert "robust18.py" in SETUP_1718
 ATTACH_1718 = (ATTACH_NEW.replace("steps 11-13", "steps 17-18").replace("2026-11-04", "2026-12-01")
-               .replace("docs/vaib/STEPS_11_13.md", "docs/vaib/STEPS_17_18.md"))
+               .replace("docs/03_methods/STEPS_11_13.md", "docs/03_methods/STEPS_17_18.md"))
 
 CACHES_OPTIONAL = r'''# ==== which cache is used for each cohort (optional here: only the image analyses and the kinetic score need them) ====
 from src.vitonly.slabs import find_caches as vo_find_caches, cache_label
