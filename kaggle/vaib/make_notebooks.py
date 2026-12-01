@@ -1615,6 +1615,1208 @@ say(f"wrote {OUT}/RESULTS_step10.md")
 ]
 
 
+# ------------------------------------------------------------- steps 11-13 (2026-11-04, after steps 9-10)
+SETUP_NEW = r'''# ==== SETUP (do not edit): get the repo code, install requirements ====
+import base64, glob, json, os, shutil, subprocess, sys, zipfile
+if PERSON not in ("A", "B", "C"):           # only names the results folder
+    PERSON = "vaib"
+    print('PERSON not set: results go to results/vaib/ (set PERSON = "A", "B" or "C" to change)')
+NEEDS = "src/vitonly/rcv.py"               # the steps 11-13 code (in the mnj-code-vaib zip made on 2026-11-04 or later)
+_tok = None
+try:
+    from kaggle_secrets import UserSecretsClient
+    _tok = UserSecretsClient().get_secret("GITHUB_TOKEN")
+except Exception as e:
+    print("no GITHUB_TOKEN secret attached to this notebook (fine if the mnj-code-vaib Dataset is attached):",
+          type(e).__name__)
+
+def git(*args, cwd="/tmp/repo"):
+    """git with the token as a one-off header (never stored in .git/config or the output)."""
+    if not _tok:
+        raise RuntimeError("no GITHUB_TOKEN secret: git push/pull is not available")
+    hdr = "Authorization: Basic " + base64.b64encode(f"x-access-token:{_tok}".encode()).decode()
+    r = subprocess.run(["git", "-c", f"http.extraHeader={hdr}", *args], cwd=cwd, capture_output=True, text=True)
+    out = (r.stdout + r.stderr).replace(_tok, "***")
+    if r.returncode:
+        raise RuntimeError(f"git {args[0]} failed:\n{out}")
+    return out
+
+def _find_code():
+    """An attached code Dataset that already has the steps 11-13 code (an unpacked folder or the uploaded zip)."""
+    hits = [h for d in range(1, 8) for h in glob.glob("/kaggle/input/" + "*/" * d + NEEDS)]
+    if not hits:
+        for z in [z for d in range(1, 6) for z in glob.glob("/kaggle/input/" + "*/" * d + "mnj-code-vaib*.zip")]:
+            zipfile.ZipFile(z).extractall("/tmp/code_zip")
+        hits = glob.glob("/tmp/code_zip/**/" + NEEDS, recursive=True)
+    return os.path.dirname(os.path.dirname(os.path.dirname(hits[0]))) if hits else None
+
+shutil.rmtree("/tmp/repo", ignore_errors=True)
+code_root = _find_code()
+if code_root:                               # 1) the attached code Dataset with the new code wins
+    shutil.copytree(code_root, "/tmp/repo")
+    print("code: attached Dataset", code_root)
+elif _tok:                                  # 2) or clone the branch from GitHub
+    git("clone", "--quiet", "--depth", "1", "--branch", GIT_TAG, f"https://github.com/{REPO}.git", "/tmp/repo", cwd="/tmp")
+    print("code: GitHub", REPO, GIT_TAG, git("log", "-1", "--format=%h %s"))
+    if not os.path.exists(f"/tmp/repo/{NEEDS}"):
+        raise SystemExit(f"branch {GIT_TAG} has no steps 11-13 code ({NEEDS}). Attach the NEW mnj-code-vaib zip "
+                         "(+ Add Input -> Your Datasets -> mnj-code-vaib, latest version), or set GIT_TAG to a branch with it.")
+else:
+    print("attached inputs:")
+    for root, dirs, files in os.walk("/kaggle/input"):
+        if root.count("/") <= 5:
+            print("  ", root, dirs[:6], files[:4])
+        else:
+            dirs[:] = []
+    raise SystemExit(
+        "\nThe notebook can't find the steps 11-13 code. Upload the new mnj-code-vaib.zip as a NEW VERSION of the\n"
+        "mnj-code-vaib Dataset, then + Add Input -> Your Datasets -> mnj-code-vaib (latest version) and Run All again.")
+os.chdir("/tmp/repo")
+sys.path.insert(0, "/tmp/repo")         # so `from src...` works in this kernel
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements-kaggle.txt"], check=True)
+for pkg in EXTRA_PIP:                   # optional extras: a failed install is reported, never fatal
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", pkg], capture_output=True, text=True)
+    print(f"pip install {pkg}:", "ok" if r.returncode == 0 else "FAILED (the step that needs it is skipped)\n" + r.stderr[-500:])
+import torch; print("torch", torch.__version__, "| GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none")
+if NEEDS_GPU and not DEBUG and not torch.cuda.is_available():
+    raise SystemExit("\nNO GPU: this notebook runs a ViT / 3D CNN, which takes many hours on the CPU (a ViT on every "
+                     "tumour slice: ~12 h instead of ~10 min).\nSession options (right panel) -> Accelerator -> GPU T4 x2, "
+                     "then Run All again. (DEBUG = True is allowed on the CPU.)")
+'''
+
+ATTACH_NEW = """**+ Add Input**:
+- the caches (the best one attached per cohort is used and printed): **`mnj-cache2-ispy1/-ispy2/-duke`** (raw,
+  step 2: nothing clipped) if you have them, else `mnj-cache-v2` or `mnj-cache-ispy1/-ispy2/-duke` (uint8, clipped:
+  the code works, but the brightest enhancement is lost);
+- the code: the **`mnj-code-vaib` Dataset, NEW version** (the zip made on 2026-11-04 or later has the steps 11-13
+  code; the setup cell stops with a clear message if the attached code is older).
+
+Run with `DEBUG = True` first (a few minutes, 40 patients per split) to check the notebook, then `DEBUG = False`
+with **Save Version -> Save & Run All (Commit)**. Every step prints a timestamped `[...]` line. Results: Output tab,
+`results/<PERSON>/<step>/`. Background and rationale: `docs/vaib/STEPS_11_13.md`."""
+
+COMPARE_TEAM = r'''# ---- the best configurations against the team's models on val (paired DeLong vs the subtype lookup) ----
+def as_preds(frame, col):
+    return frame[["pid", "cohort", "label"]].assign(prob=frame[col].values)
+preds = {"B1 LR (clinical + size)": B1_VAL, "subtype lookup": as_preds(VAL, "subtype_lookup"),
+         "F2 fusion v1 (old cache)": F2_V1}
+preds.update({f"{STEP}: {name}": as_preds(VAL, col) for name, col in BEST.items() if col in VAL})
+CMP = compare(preds, "subtype lookup")
+print(CMP.round(3).to_string(index=False))
+CMP.to_csv(f"{OUT}/comparison_vs_team.csv", index=False)
+ours = {k: v for k, v in preds.items() if k.startswith(STEP)}
+if ours:
+    print("\nper subtype (val):"); print(subtype_wide(ours).to_string())
+    print("\nper cohort (val):"); print(subtype_wide(ours, by="cohort").to_string())
+'''
+
+NB11 = [
+    md("""# Step 11: steps 9 + 10 fixed and combined (GPU T4, ~1-1.5 h)
+One notebook that keeps what worked in steps 9 and 10 and fixes what did not. Every fix is scored against the
+thing it replaces, on the same patients, so each one can be defended on its own.
+
+| problem in steps 9 / 10 | fix here | evidence |
+|---|---|---|
+| intensities divided by one number per patient: coil bias field and scanner histogram differences stay | **N4 bias-field correction + Nyul piecewise-linear histogram standardisation** (one mapping per patient, from the pre-contrast image, applied to all 3 phases so the enhancement is kept; standard scale learned on train only) | most robust normalisation for breast-MRI radiomics in a pCR study (arXiv 2406.01736) |
+| tumour = raw PE >= 0.7 threshold in the box: specks of parenchyma / vessels | **one cleaned mask rule for every cohort** (largest components, holes filled); Dice vs the I-SPY masks reported | `src/vitonly/roi.py` |
+| only the tumour was described | **peritumoral rings 0-3 / 3-6 / 6-9 / 9-12 mm** | Braman 2017: intra + peritumoral, AUC 0.74 on an independent test set |
+| tumour treated as one homogeneous blob | **habitats**: kinetic sub-regions (curve type x enhancement), fractions, entropy, rim vs core | DCE habitat imaging, two-centre externally validated pCR study |
+| ViT saw 8 central slices, plain mean | **every tumour slice**, weighted by its tumour area, `sub` input (best probe setting) | step 10 probe; tumour edge carries the peritumoral signal |
+| ViT + hand-crafted fusion never ran (step-9 output not attached) | **both in one run**, ViT reduced to 32 PCA components inside each fold | |
+| one 5-fold CV + 177 val patients (CI +-0.08) | **5 x repeated 5-fold CV, C tuned by an inner CV, out-of-fold AUC on all ~1,100 train patients**, per subtype and per cohort | `src/vitonly/rcv.py` |
+| image never added to subtype | every set also scored **+subtype** and **per subtype** (one model per HR/HER2 subtype) | Braman 2017; I-SPY2 subtype-specific models |
+
+Kaggle setup: Accelerator **GPU T4 x2** (the radiomics part is CPU, the ViT part needs the GPU), Internet **ON**.
+""" + ATTACH_NEW + "\nRun order: steps 11 and 12 are independent (run them in parallel); step 13 uses both outputs."),
+    params('''STEP = "step11"
+PREFER = "v2"                # cache format when several are attached: v2 = raw mnj-cache2-*, v1 = uint8
+USE_N4 = True                # N4 bias-field correction before Nyul (needs SimpleITK, installed below)
+RUN_VIT = True               # frozen DINOv2 on every tumour slice (GPU)
+BACKBONE = "dinov2_b"
+VIT_NORM = "sub"             # log pre / wash-in / wash-out channels: the best CV setting of the 74-setting probe
+MAX_SLICES = 32
+MODES = ["image", "+subtype", "per_subtype"]
+COMBAT = True                # also score every set with ComBat (batch = acquisition protocol, fitted inside each fold)
+REPEATS = 5                  # repeated 5-fold CV (DEBUG uses 2)
+JOBS = 4                     # CPU processes
+EXTRA_PIP = ["SimpleITK"]
+NEEDS_GPU = RUN_VIT          # the ViT part needs the GPU (a DEBUG run may use the CPU)
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 2 CV repeats: a few minutes, to check the notebook
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step11"
+'''),
+    code(SETUP_NEW),
+    code(HELPERS),
+    code(CACHES_CELL),
+    md("""## 1. Radiomics 2.0 (CPU, ~30-45 min)
+Pass 1: N4 bias field (estimated on the pre-contrast slab) and the Nyul landmarks of every patient; the standard
+scale is the mean over the training patients. Pass 2: the cleaned tumour mask and every feature block:
+`kin_` (step 9's 16 kinetic numbers), `t9_` (3D tumour radiomics with step 9's normalisation), `tn_` (the same with
+N4 + Nyul), `peri_` (rings), `hab_` (habitats), `vol_` (tumour size from our mask, comparable across cohorts)."""),
+    code(r'''R2 = f"{OUT}/radiomics2"
+cmd = [sys.executable, "-m", "src.vitonly.radiomics2", "--out", R2, "--jobs", str(JOBS), "--prefer", PREFER,
+       "--cache-root", "/kaggle/input", "/kaggle/working"]
+if not USE_N4: cmd.append("--no-n4")
+if DEBUG: cmd += ["--limit", "40"]
+say("1. radiomics 2.0 starts (pass 1: N4 + Nyul landmarks, pass 2: features; progress every 100 patients)")
+run_cmd(cmd)
+FEAT = pd.read_csv(f"{R2}/features.csv", dtype={"pid": str})
+QC = pd.read_csv(f"{R2}/qc.csv", dtype={"pid": str})
+blocks = {p: sum(c.startswith(p) for c in FEAT.columns) for p in ("kin_", "t9_", "tn_", "peri_", "hab_", "vol_")}
+say(f"1. done: {len(FEAT)} patients, feature blocks {blocks}, N4 applied to {int(QC.qc_n4.sum())}/{len(QC)}")
+q = QC.dropna(subset=["qc_dice_clean"])
+if len(q):
+    print("Dice of our tumour mask with the shipped I-SPY masks (cleaned rule vs step 9's raw threshold):")
+    print(q.groupby("cohort")[["qc_dice_clean", "qc_dice_step9"]].agg(["mean", "median"]).round(3).to_string())
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    ax.hist([q.qc_dice_step9, q.qc_dice_clean], bins=20, range=(0, 1), label=["step-9 threshold mask", "cleaned mask (steps 11-13)"])
+    ax.set_xlabel("Dice with the shipped I-SPY mask"); ax.set_ylabel("patients"); ax.legend(fontsize=8)
+    plt.tight_layout(); plt.savefig(f"{OUT}/mask_dice.png", dpi=120); plt.show()
+'''),
+    md("""## 2. Frozen DINOv2 on every tumour slice (GPU, ~5-10 min)
+Up to `MAX_SLICES` slices per patient, evenly spaced over the tumour; each slice keeps its tumour area (for the
+area-weighted mean) and its position. The same embeddings also give step 10's choice (8 central slices, plain mean)
+for a like-for-like comparison."""),
+    code(r'''EMB_DIR = f"{OUT}/embeddings"
+EMB = f"{EMB_DIR}/slices_{BACKBONE}_{VIT_NORM}.npz"
+if RUN_VIT:
+    cmd = [sys.executable, "-m", "src.vitonly.slice_embed", "--out", EMB_DIR, "--backbone", BACKBONE, "--norm", VIT_NORM,
+           "--max-slices", str(MAX_SLICES), "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working"]
+    if DEBUG: cmd += ["--limit", "40"]
+    if DEBUG and not torch.cuda.is_available(): cmd.append("--cpu")      # quick check without a GPU
+    say("2. DINOv2 embeddings of every tumour slice start (progress every 100 patients)")
+    run_cmd(cmd)
+else:
+    say("2. skipped (RUN_VIT = False): the ViT feature sets are left out")
+'''),
+    md("""## 3. Score every feature set (repeated nested CV)
+Feature sets: `kin16` (step 9 best) -> `tumour_s9norm` -> `tumour_n4nyul` -> `tumour+peri` -> `radiomics2` (+ habitats)
+-> `radiomics2+kin16`; `vit_mid8` (step 10 style) -> `vit_all`; `combined` (radiomics2 + kin16 + vit_all); and
+`volume_only`. Each x subtype mode (`image`, `+subtype`, `per_subtype`) x ComBat (off / on)."""),
+    code(r'''SC = f"{OUT}/scores"
+cmd = [sys.executable, "-m", "src.vitonly.step11", "--features", R2, "--out", SC, "--modes", *MODES,
+       "--repeats", str(2 if DEBUG else REPEATS), "--jobs", str(JOBS)]
+if RUN_VIT and os.path.exists(EMB): cmd += ["--embeddings", EMB]
+if not COMBAT: cmd.append("--no-combat")
+say("3. scoring starts (one line per configuration, then the paired comparisons)")
+run_cmd(cmd)
+RES = pd.read_csv(f"{SC}/results.csv")
+CMPS = pd.read_csv(f"{SC}/comparisons.csv")
+OOF = pd.read_csv(f"{SC}/oof_preds.csv", dtype={"pid": str})
+VAL = pd.read_csv(f"{SC}/val_preds.csv", dtype={"pid": str})
+RES["combat"] = RES.combat.astype(str).str.lower() == "true"
+say(f"3. done: {len(RES)} rows in {SC}/results.csv")
+'''),
+    md("## 4. Summary: which setting is best, and did each fix help?"),
+    code(r'''cols = ["set", "mode", "combat", "n_features", "cv_auc", "cv_auc_sd", "oof_auc", "oof_within_subtype",
+        "oof_within_cohort", "val_auc", "val_ci_lo", "val_ci_hi", "val_within_subtype", "oof_vs_lookup", "oof_vs_lookup_p"]
+print("TOP 15 by CV AUC (rank by CV; OOF = all train patients; val = the 177-patient confirmation):")
+print(RES[[c for c in cols if c in RES]].head(15).round(3).to_string(index=False))
+
+order = ["kin16", "volume_only", "tumour_s9norm", "tumour_n4nyul", "tumour+peri", "radiomics2", "radiomics2+kin16",
+         "vit_mid8", "vit_all", "combined"]
+r = RES[(RES.set != "subtype_lookup") & (~RES.combat)]
+piv = r.pivot_table(index="set", columns="mode", values="oof_auc").reindex([s for s in order if s in set(r.set)])
+lk = float(RES.loc[RES.set == "subtype_lookup", "oof_auc"].iloc[0])
+ax = piv.plot.barh(figsize=(8, 5), width=0.8)
+ax.axvline(lk, color="k", ls="--", lw=1, label=f"subtype lookup {lk:.3f}")
+ax.set_xlim(0.45, max(0.8, float(np.nanmax(piv.values)) + 0.02)); ax.set_xlabel("out-of-fold AUC (all train patients)")
+ax.legend(fontsize=8); plt.tight_layout(); plt.savefig(f"{OUT}/oof_auc_by_set.png", dpi=120); plt.show()
+
+print("\nDid each fix help? b - a on the same patients (OOF = all train patients, val = 177):")
+print(CMPS[["comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_p", "val_auc_a", "val_auc_b", "val_diff", "val_p"]]
+      .round(3).to_string(index=False))
+
+ok = RES[RES.set != "subtype_lookup"]
+key = lambda row: f"{row['set']}|{row['mode']}|{'combat' if row['combat'] else 'raw'}"
+BEST = {f"best {m}": key(ok[ok["mode"] == m].iloc[0]) for m in MODES if (ok["mode"] == m).any()}
+say("best per subtype mode (by CV): " + ", ".join(f"{k} = {v}" for k, v in BEST.items()))
+''' + "\n" + COMPARE_TEAM),
+    md("## 5. Results file\n`RESULTS_step11.md` = the scoring report (`scores/RESULTS.md`) + the comparison with the team's models."),
+    code(r'''from src.vitonly.rcv import md_table
+txt = open(f"{SC}/RESULTS.md").read()
+txt += "\n## Best configurations vs the team's models (val, paired DeLong vs the subtype lookup)\n\n" + md_table(CMP) + "\n"
+open(f"{OUT}/RESULTS_step11.md", "w").write(txt)
+say(f"wrote {OUT}/RESULTS_step11.md -- download it from the Output tab (or PUSH_RESULTS)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+NB12 = [
+    md("""# Step 12: Medical Slice Transformer on every tumour slice (GPU T4, ~45-75 min)
+Step 10 fine-tuned DINOv2 end to end on 2D slices: the best epoch was 1-2, train AUC only 0.64, each run ~12
+GPU-minutes, val 0.61 (below the subtype lookup). The **Medical Slice Transformer** (Mueller-Franzes et al., Sci Rep
+2025: AUC 0.94 vs 0.91 for a 3D ResNet on breast MRI) keeps a 2D DINOv2 per slice and learns how to combine the
+slices with one transformer layer. Here:
+
+1. **Embeddings**: frozen DINOv2 on every tumour slice (up to 32), `sub` input, plus 4 augmented views per slice
+   (crop scale, flips, rotations, intensity), so the small model trained on top still sees augmentation.
+2. **Slice models** (only these are trained; minutes per model, so each is cross-validated 3 x 5 times):
+   - `mean`: masked mean of the slice tokens (step 10's averaging, but all slices and trainable)
+   - `attn_mil`: gated attention pooling: learned per-slice weights, saved for inspection
+   - `mst`: [CLS] + 1 transformer layer: the MST design
+   - `mst_noaux`: MST without the auxiliary HR / HER2 heads (multi-task ablation)
+   - `mst_subtype`: MST with the subtype one-hot fed to the head (subtype-aware deep model)
+   Every slice token also carries its position in the tumour and its tumour area (from our cleaned mask).
+3. **Evaluation**: the same repeated outer CV as steps 11 and 13 (OOF AUC on all train patients, per subtype /
+   cohort), early stopping on an inner 15% split of each training fold; val = the mean of all fold models.
+
+Kaggle setup: Accelerator **GPU T4 x2**, Internet **ON**.
+""" + ATTACH_NEW),
+    params('''STEP = "step12"
+PREFER = "v2"
+BACKBONE = "dinov2_b"
+VIT_NORM = "sub"
+N_AUG = 4                    # augmented views per slice (+ the clean one)
+MAX_SLICES = 32
+VARIANTS = ["mean", "attn_mil", "mst", "mst_noaux", "mst_subtype"]
+REPEATS = 3                  # outer CV repeats per variant (x 5 folds)
+EPOCHS = 40                  # maximum epochs (early stopping on an inner 15% split of each training fold)
+EXTRA_PIP = []
+NEEDS_GPU = True             # DINOv2 on every tumour slice x 5 views: GPU (a DEBUG run may use the CPU)
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 1 augmented view, 1 repeat, 5 epochs
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step12"
+'''),
+    code(SETUP_NEW),
+    code(HELPERS),
+    code(CACHES_CELL),
+    md("## 1. Frozen DINOv2 embeddings of every tumour slice, with augmented views (GPU, ~15-25 min)"),
+    code(r'''EMB_DIR = f"{OUT}/embeddings"
+EMB = f"{EMB_DIR}/slices_{BACKBONE}_{VIT_NORM}.npz"
+cmd = [sys.executable, "-m", "src.vitonly.slice_embed", "--out", EMB_DIR, "--backbone", BACKBONE, "--norm", VIT_NORM,
+       "--n-aug", str(1 if DEBUG else N_AUG), "--max-slices", str(MAX_SLICES), "--prefer", PREFER,
+       "--cache-root", "/kaggle/input", "/kaggle/working"]
+if DEBUG: cmd += ["--limit", "40"]
+if DEBUG and not torch.cuda.is_available(): cmd.append("--cpu")          # quick check without a GPU
+say("1. embeddings start (progress every 100 patients)")
+run_cmd(cmd)
+'''),
+    md("## 2. Train and cross-validate every slice model"),
+    code(r'''SC = f"{OUT}/mst"
+cmd = [sys.executable, "-m", "src.vitonly.mst", "--embeddings", EMB, "--out", SC, "--variants", *VARIANTS,
+       "--repeats", str(1 if DEBUG else REPEATS), "--epochs", str(5 if DEBUG else EPOCHS)]
+say("2. slice models start (a line every 5 folds and per variant)")
+run_cmd(cmd)
+RES = pd.read_csv(f"{SC}/results.csv")
+CMPS = pd.read_csv(f"{SC}/comparisons.csv")
+VAL = pd.read_csv(f"{SC}/val_preds.csv", dtype={"pid": str})
+say(f"2. done: {len(RES)} rows in {SC}/results.csv")
+'''),
+    md("## 3. Summary: which slice model is best, and what do the attention weights look at?"),
+    code(r'''cols = ["variant", "best_epoch", "cv_auc", "cv_auc_sd", "oof_auc", "oof_within_subtype", "oof_within_cohort",
+        "val_auc", "val_ci_lo", "val_ci_hi", "val_within_subtype", "val_her2pos", "val_hrpos_her2neg", "val_tn",
+        "oof_vs_lookup", "oof_vs_lookup_p"]
+print(RES[[c for c in cols if c in RES]].round(3).to_string(index=False))
+r = RES.set_index("variant")
+ax = r[["oof_auc", "val_auc"]].drop(index="subtype_lookup", errors="ignore").plot.barh(figsize=(7, 4), width=0.8)
+ax.axvline(float(r.loc["subtype_lookup", "oof_auc"]), color="k", ls="--", lw=1, label="subtype lookup (OOF)")
+ax.set_xlim(0.45, 0.8); ax.legend(fontsize=8); plt.tight_layout(); plt.savefig(f"{OUT}/auc_by_variant.png", dpi=120); plt.show()
+print("\nPaired comparisons (b - a):")
+print(CMPS[["comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_p", "val_auc_a", "val_auc_b", "val_diff", "val_p"]]
+      .round(3).to_string(index=False))
+if os.path.exists(f"{SC}/attention_val.csv"):          # which slices does attention-MIL look at?
+    from src.vitonly.slice_embed import load
+    att, E = pd.read_csv(f"{SC}/attention_val.csv", dtype={"pid": str}), load(EMB)
+    pos = {p: i for i, p in enumerate(E["pid"].astype(str))}
+    show = [p for p in att.pid.unique() if p in pos][:6]
+    if show:
+        fig, axes = plt.subplots(1, len(show), figsize=(3 * len(show), 2.8), squeeze=False)
+        for ax, p in zip(axes[0], show):
+            a, b = E["offsets"][pos[p]], E["offsets"][pos[p] + 1]
+            w = att[att.pid == p].weight.to_numpy()
+            area = E["area"][a:b] / max(E["area"][a:b].max(), 1)
+            ax.bar(range(len(w)), w, label="attention"); ax.plot(range(len(area)), area * w.max(), "r.-", label="tumour area (scaled)")
+            ax.set_title(p, fontsize=8); ax.set_xlabel("tumour slice")
+        axes[0][0].legend(fontsize=7); plt.tight_layout(); plt.savefig(f"{OUT}/attention_examples.png", dpi=120); plt.show()
+ok = RES[RES.variant != "subtype_lookup"].sort_values("cv_auc", ascending=False)
+BEST = {f"{v}": v for v in ok.variant.head(3)}
+say("top 3 variants by CV: " + ", ".join(BEST))
+''' + "\n" + COMPARE_TEAM),
+    md("## 4. Results file"),
+    code(r'''from src.vitonly.rcv import md_table
+txt = open(f"{SC}/RESULTS.md").read()
+txt += "\n## Best variants vs the team's models (val, paired DeLong vs the subtype lookup)\n\n" + md_table(CMP) + "\n"
+open(f"{OUT}/RESULTS_step12.md", "w").write(txt)
+say(f"wrote {OUT}/RESULTS_step12.md -- download it from the Output tab (or PUSH_RESULTS)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+NB13 = [
+    md("""# Step 13: self-supervised 3D encoder + subtype-aware stacking (GPU T4, ~1-1.5 h)
+Two ideas that use the data differently from every earlier step:
+
+1. **Self-supervised pretraining (SimCLR) of a 3D CNN** on every cached BreastDCEDL patient of the train and val
+   splits, **including the Duke patients without a pCR label** (no labels are used; the test split never is).
+   All earlier image models started from natural-image weights and looked at 2D slices; with ~1,100 labels a 3D
+   encoder cannot be learned from scratch with supervision, but the images themselves can teach it (two random
+   augmentations of a tumour -> similar embeddings). More Duke images matter because every model so far is at chance
+   on Duke. The MAMA-MIA challenge winner used 3D SimCLR on lesion-centred volumes. Evaluated with a linear probe
+   against the **same architecture with random weights**, so any gain is due to the pretraining.
+2. **Subtype-aware stacking**: level 1 = every image model's out-of-fold score (steps 11, 12, 13a; attach their
+   notebook outputs), the step-9 kinetic score and the tumour volume from our cleaned mask; level 2 = a logistic
+   regression on the clinical variables (age, menopause, race, HR, HER2) + volume + image scores, adding one input
+   at a time, with subtype interactions and per-subtype models. This answers the main question of the project:
+   **does the image add anything to the clinical data?**, on all ~1,100 train patients (OOF) and on val.
+
+Kaggle setup: Accelerator **GPU T4 x2**, Internet **ON**.
+""" + ATTACH_NEW + """
+For the full stack also attach **+ Add Input -> Your Work -> Notebooks -> your step-11 and step-12 notebooks**
+(their `stack_inputs.csv` are found automatically). Without them, step 13 stacks what it computes itself."""),
+    params('''STEP = "step13"
+PREFER = "v2"
+RUN_SSL = True
+SSL_EPOCHS = 150             # SimCLR epochs (stops earlier when SSL_MAX_MINUTES is reached)
+SSL_BATCH = 64
+SSL_MAX_MINUTES = 150
+USE_UNLABELED = True         # also pretrain on the Duke patients without a pCR label (train / val splits only)
+REPEATS = 5                  # repeated 5-fold CV for the linear probe and the level-2 models (DEBUG uses 2)
+JOBS = 4
+STACK_INPUTS = []            # extra folders / files with stack_inputs.csv (attached step 11 / 12 outputs are found anyway)
+EXTRA_PIP = []
+NEEDS_GPU = RUN_SSL          # 3D SimCLR needs the GPU (a DEBUG run may use the CPU)
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 3 SimCLR epochs, 2 CV repeats
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step13"
+'''),
+    code(SETUP_NEW),
+    code(HELPERS),
+    code(CACHES_CELL),
+    md("## 1. SimCLR pretraining of the 3D encoder, then the linear probe (GPU, ~45-60 min)"),
+    code(r'''SSL = f"{OUT}/ssl3d"
+if RUN_SSL:
+    cmd = [sys.executable, "-m", "src.vitonly.ssl3d", "--out", SSL, "--epochs", str(3 if DEBUG else SSL_EPOCHS),
+           "--batch", str(SSL_BATCH), "--max-minutes", str(SSL_MAX_MINUTES), "--repeats", str(2 if DEBUG else REPEATS),
+           "--jobs", str(JOBS), "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working"]
+    if not USE_UNLABELED: cmd.append("--no-unlabeled")
+    if DEBUG: cmd += ["--limit", "40"]
+    if DEBUG and not torch.cuda.is_available(): cmd.append("--cpu")      # quick check without a GPU
+    say("1. SimCLR starts (a line every 5 epochs), then the linear probe")
+    run_cmd(cmd)
+    SRES = pd.read_csv(f"{SSL}/results.csv")
+    hist = pd.read_csv(f"{SSL}/ssl_loss.csv")
+    fig, ax = plt.subplots(figsize=(6, 3.2))
+    ax.plot(hist.epoch + 1, hist.loss); ax.set_xlabel("epoch"); ax.set_ylabel("NT-Xent loss"); ax.set_title("SimCLR pretraining")
+    plt.tight_layout(); plt.savefig(f"{OUT}/ssl_loss.png", dpi=120); plt.show()
+    cols = ["set", "mode", "combat", "cv_auc", "oof_auc", "oof_within_subtype", "val_auc", "val_within_subtype",
+            "oof_vs_lookup", "oof_vs_lookup_p"]
+    print(SRES[[c for c in cols if c in SRES]].round(3).to_string(index=False))
+    print(pd.read_csv(f"{SSL}/comparisons.csv")[["comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_p", "val_diff", "val_p"]]
+          .round(3).to_string(index=False))
+else:
+    say("1. skipped (RUN_SSL = False)")
+'''),
+    md("## 2. Subtype-aware stacking: does the image add to the clinical data?"),
+    code(r'''found = sorted(set(glob.glob("/kaggle/input/**/stack_inputs.csv", recursive=True)))   # attached step 11 / 12 outputs
+inputs = found + list(STACK_INPUTS) + ([SSL] if RUN_SSL and os.path.exists(f"{SSL}/stack_inputs.csv") else [])
+say("2. level-1 inputs: " + (", ".join(inputs) if inputs else "none attached (stacking uses clinical + volume + kinetic only)"))
+ST = f"{OUT}/stacking"
+cmd = [sys.executable, "-m", "src.vitonly.stacking", "--out", ST, "--repeats", str(2 if DEBUG else REPEATS),
+       "--jobs", str(JOBS), "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working"]
+if inputs: cmd += ["--inputs", *inputs]
+if DEBUG: cmd += ["--limit", "40"]
+run_cmd(cmd)
+RES = pd.read_csv(f"{ST}/results.csv")
+CMPS = pd.read_csv(f"{ST}/comparisons.csv")
+VAL = pd.read_csv(f"{ST}/val_preds.csv", dtype={"pid": str})
+say(f"2. done: {len(RES)} level-2 models")
+'''),
+    md("## 3. Summary"),
+    code(r'''cols = ["model", "inputs", "cv_auc", "cv_auc_sd", "oof_auc", "oof_within_subtype", "oof_within_cohort", "val_auc",
+        "val_ci_lo", "val_ci_hi", "val_within_subtype", "oof_vs_lookup", "oof_vs_lookup_p"]
+print(RES[[c for c in cols if c in RES]].round(3).to_string(index=False))
+r = RES.set_index("model")[["oof_auc", "val_auc"]]
+ax = r.plot.barh(figsize=(8, 0.45 * len(r) + 1.5), width=0.8)
+ax.set_xlim(0.45, max(0.8, float(np.nanmax(r.values)) + 0.02)); ax.legend(fontsize=8)
+plt.tight_layout(); plt.savefig(f"{OUT}/stacking_auc.png", dpi=120); plt.show()
+print("\nPaired comparisons (b - a):")
+print(CMPS[["comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_p", "val_auc_a", "val_auc_b", "val_diff", "val_p"]]
+      .round(3).to_string(index=False))
+ok = RES[RES.model != "subtype_lookup"].sort_values("cv_auc", ascending=False)
+BEST = {"clinical": "clinical", **{f"best stack {i + 1}: {m}": m for i, m in enumerate(ok.model.head(2)) if m != "clinical"}}
+say("best level-2 models by CV: " + ", ".join(ok.model.head(3)))
+''' + "\n" + COMPARE_TEAM),
+    md("## 4. Results file"),
+    code(r'''from src.vitonly.rcv import md_table
+parts = []
+if RUN_SSL and os.path.exists(f"{SSL}/RESULTS.md"):
+    parts.append(open(f"{SSL}/RESULTS.md").read())
+parts.append(open(f"{ST}/RESULTS.md").read())
+parts.append("## Best models vs the team's models (val, paired DeLong vs the subtype lookup)\n\n" + md_table(CMP) + "\n")
+open(f"{OUT}/RESULTS_step13.md", "w").write("\n".join(parts))
+say(f"wrote {OUT}/RESULTS_step13.md -- download it from the Output tab (or PUSH_RESULTS)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+
+# ------------------------------------------------------------- steps 14-15 (2026-11-18, after steps 11-13)
+SETUP_1415 = (SETUP_NEW.replace('NEEDS = "src/vitonly/rcv.py"               # the steps 11-13 code (in the mnj-code-vaib zip made on 2026-11-04 or later)',
+                                'NEEDS = "src/vitonly/trust.py"             # the steps 14-15 code (in the mnj-code-vaib zip made on 2026-11-18 or later)')
+              .replace("steps 11-13", "steps 14-15").replace("2026-11-04", "2026-11-18"))
+assert 'src/vitonly/trust.py' in SETUP_1415
+ATTACH_1415 = (ATTACH_NEW.replace("steps 11-13", "steps 14-15").replace("2026-11-04", "2026-11-18")
+               .replace("docs/vaib/STEPS_11_13.md", "docs/vaib/STEPS_14_15.md"))
+
+NB14 = [
+    md("""# Step 14: clinical-offset residual 3D CNN (GPU T4, ~1.5-2.5 h)
+**The image network learns only what the clinical model cannot explain.**
+
+What steps 9-13 showed: image-only models plateau at AUC ~0.60 (five different architectures), clinical + tumour size
+reaches ~0.70, and the image adds a small, real increment on top (+0.016 OOF in step 13). Networks that were also asked
+to predict subtype (auxiliary HR/HER2 heads, step 12) or were fed subtype (`mst_subtype`) did *worse*: they spent their
+capacity re-learning what HR/HER2 already say. The best image signal, the SimCLR 3D encoder (step 13a), was only ever
+used **frozen**. And every image model is at chance on Duke, a sign that it learns scanner / protocol appearance.
+
+So here: `logit(pCR) = offset (clinical + size logistic regression, fixed) + f(3D tumour)`.
+- `f` = the **step-13 SimCLR encoder, fine-tuned** (last 2 stages) + a **zero-initialised** head: training starts exactly
+  at the clinical model, and the image can only move a patient when that lowers the loss (residual / offset learning).
+- A **protocol-adversarial head** behind a gradient-reversal layer (DANN) pushes the embedding to forget the scanner
+  protocol (batch = cohort x pixel size x slice thickness, as ComBat).
+- **No leakage:** a training patient's offset is a cross-fitted prediction (never fitted on their own label); early
+  stopping uses an inner 15% split; scoring is the same repeated 5-fold CV as steps 11-13 (OOF on ~1,100) + val.
+- Output `stack_inputs.csv` (`s14_resid3d`, `s14_resid3d_comb`) feeds step 15.
+
+Kaggle setup: Accelerator **GPU T4 x2**, Internet **ON**.
+""" + ATTACH_1415 + """
+**Also attach your step-13 notebook output** (+ Add Input -> Your Work -> Notebooks -> step 13): its
+`ssl3d/encoder_ssl.pt` is found automatically. Without it, this notebook first runs SimCLR itself (~1.5 h more)."""),
+    params('''STEP = "step14"
+PREFER = "v2"
+REPEATS = 2                  # repeated 5-fold CV (10 fine-tunings + 1 refit; DEBUG uses 1)
+EPOCHS = 30                  # max epochs per fine-tuning (early stopping on an inner 15% split)
+PATIENCE = 6
+TRAIN_STAGES = 2             # encoder stages fine-tuned (0 = frozen encoder, 4 = all)
+LR_ENC = 1e-4
+LR_HEAD = 1e-3
+ADV = 0.1                    # protocol-adversarial weight (0 = off)
+SITE = False                 # True: the cohort joins the clinical offset (a site shortcut: report it separately)
+SSL_WEIGHTS = ""             # "" = search /kaggle/input for encoder_ssl.pt (attach the step-13 output)
+SSL_EPOCHS = 100             # only used when no step-13 encoder is attached
+SSL_MAX_MINUTES = 90
+EXTRA_PIP = []
+NEEDS_GPU = True
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 2 epochs, 1 CV repeat (a few minutes; CPU allowed)
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step14"
+'''),
+    code(SETUP_1415),
+    code(HELPERS),
+    code(CACHES_CELL),
+    md("## 1. Fine-tune the residual network in every CV fold, then refit -> val"),
+    code(r'''R14 = f"{OUT}/resid3d"
+cmd = [sys.executable, "-m", "src.vitonly.resid3d", "--out", R14, "--repeats", str(1 if DEBUG else REPEATS),
+       "--epochs", str(2 if DEBUG else EPOCHS), "--patience", str(PATIENCE), "--train-stages", str(TRAIN_STAGES),
+       "--lr-enc", str(LR_ENC), "--lr-head", str(LR_HEAD), "--adv", str(ADV),
+       "--ssl-epochs", str(1 if DEBUG else SSL_EPOCHS), "--ssl-max-minutes", str(SSL_MAX_MINUTES),
+       "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working"]
+if SSL_WEIGHTS: cmd += ["--ssl-weights", SSL_WEIGHTS]
+if SITE: cmd.append("--site")
+if DEBUG: cmd += ["--limit", "40"]
+if DEBUG and not torch.cuda.is_available(): cmd += ["--cpu", "--workers", "0", "--batch", "16"]
+say("1. residual fine-tuning starts (one line per fold)")
+run_cmd(cmd)
+RES = pd.read_csv(f"{R14}/results.csv")
+CMPS = pd.read_csv(f"{R14}/comparisons.csv")
+FOLDS = pd.read_csv(f"{R14}/folds.csv")
+VAL = pd.read_csv(f"{R14}/val_preds.csv", dtype={"pid": str})
+say("1. done")
+'''),
+    md("## 2. Summary: does the fine-tuned image residual add to the clinical model?"),
+    code(r'''cols = ["model", "cv_auc", "cv_auc_sd", "oof_auc", "oof_within_subtype", "oof_within_cohort", "val_auc",
+        "val_ci_lo", "val_ci_hi", "val_within_subtype", "val_duke", "val_ispy1", "val_ispy2"]
+print(RES[[c for c in cols if c in RES]].round(3).to_string(index=False))
+print("\nPaired comparisons (b - a):")
+print(CMPS[["comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_ci_lo", "oof_ci_hi", "oof_p", "val_auc_a",
+            "val_auc_b", "val_diff", "val_p"]].round(3).to_string(index=False))
+print("\nPer fold:"); print(FOLDS.round(3).to_string(index=False))
+LOG = pd.read_csv(f"{R14}/train_log.csv")
+fig, ax = plt.subplots(1, 2, figsize=(12, 3.4))
+for f, g in LOG.groupby("fold"):
+    ax[0].plot(g.epoch, g.es_auc_comb, lw=0.8); ax[1].plot(g.epoch, g.es_auc_resid, lw=0.8)
+ax[0].set(title="early-stopping split: offset + image AUC", xlabel="epoch"); ax[1].set(title="image residual alone", xlabel="epoch")
+plt.tight_layout(); plt.savefig(f"{OUT}/curves.png", dpi=120); plt.show()
+BEST = {"clinical offset": "clinical_offset", "offset + image (step 14)": "offset+image"}
+''' + "\n" + COMPARE_TEAM),
+    md("## 3. Results file"),
+    code(r'''from src.vitonly.rcv import md_table
+txt = open(f"{R14}/RESULTS.md").read()
+txt += "\n## vs the team's models (val, paired DeLong vs the subtype lookup)\n\n" + md_table(CMP) + "\n"
+open(f"{OUT}/RESULTS_step14.md", "w").write(txt)
+say(f"wrote {OUT}/RESULTS_step14.md; resid3d/stack_inputs.csv is the hand-over: attach this notebook's output to step 15")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+NB15 = [
+    md("""# Step 15: the final model + trust & explainability report (CPU or GPU, ~20-40 min)
+**One calibrated, explainable model on clinical data + every image model's out-of-fold score, and the evidence
+for when to trust it and when not.**
+
+- **Model:** the same inputs as the step-13 stack (age, menopause, race, HR, HER2, tumour size, the kinetic score and
+  the attached image scores), but three learners with different strengths, averaged (fixed in advance):
+  L2 logistic regression (transparent baseline = step 13), an **Explainable Boosting Machine** (a glass-box GAM with
+  pairwise interactions: every input's effect is an exact curve), and **monotone gradient boosting** (a higher image
+  score can never lower the prediction). TabPFN v2 joins if it installs. The mean is then **Platt-calibrated** on OOF.
+- **Trust report** (`TRUST_REPORT.md`), each on OOF (~1,100 patients) and val (177):
+  1. discrimination with CIs, paired tests vs clinical-only and the subtype lookup;
+  2. confusion matrices (TP / FP / TN / FN, sensitivity, specificity, PPV, NPV) at three operating points chosen on OOF:
+     balanced (Youden), rule-out (sensitivity 90%), rule-in (specificity 90%);
+  3. every subgroup (cohort, subtype, age, menopause, race): AUC with CI, calibration, confusion counts;
+  4. fairness: equalized-odds gaps (the MAMA-MIA challenge metric);
+  5. calibration slope / intercept per cohort and reliability plots;
+  6. decision curve (net benefit vs treat-all / treat-none);
+  7. uncertainty: conformal prediction sets (how often the model must say "uncertain"), risk-coverage, stability
+     across CV repeats;
+  8. explanations: coefficients with bootstrap CIs, permutation importance, EBM shape functions;
+  9. leave-one-cohort-out (a site the model has not seen);
+  10. plain-language verdicts: where the model is trustworthy, and where it is not, with the number behind each.
+
+Kaggle setup: Accelerator **None** is enough (GPU T4 only speeds up TabPFN), Internet **ON** (pip installs).
+""" + ATTACH_1415 + """
+**Attach the outputs of your step 11, 12, 13 and 14 notebooks** (+ Add Input -> Your Work -> Notebooks): their
+`stack_inputs.csv` are found automatically. The caches are optional here (they add the kinetic score and the mask
+volume); without them the clinical variables + attached scores are used."""),
+    params('''STEP = "step15"
+PREFER = "v2"
+SCORES = ["s13_ssl3d", "s14_resid3d", "s11_vit_all", "s12_attn_mil", "s12_mean", "s11_radiomics2_kin16"]   # ["all"] = every score found
+LEARNERS = ["lr", "ebm", "gbm", "tabpfn"]   # unavailable ones are skipped and reported (TabPFN needs an HF_TOKEN secret)
+SITE = True                  # also score a variant with the cohort as input (reported as a site shortcut, never the final model)
+REPEATS = 5                  # repeated 5-fold CV (DEBUG uses 2)
+JOBS = 4
+STACK_INPUTS = []            # extra folders / files with stack_inputs.csv (attached notebook outputs are found anyway)
+EXTRA_PIP = ["interpret-core", "statsmodels", "tabpfn"]
+NEEDS_GPU = False
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 2 CV repeats (a few minutes)
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step15"
+'''),
+    code(SETUP_1415),
+    code(HELPERS),
+    code(r'''# ==== which cache is used for each cohort (optional in step 15) ====
+from src.vitonly.slabs import find_caches as vo_find_caches, cache_label
+VO_CACHES = vo_find_caches(["/kaggle/input", "/kaggle/working"], PREFER)
+say(f"caches found: {len(VO_CACHES)} cohorts" + ("" if VO_CACHES else " (fine: clinical variables + attached scores only)"))
+for c in COH:
+    print(f"  {c:6s}", f"{cache_label(VO_CACHES[c])}  {VO_CACHES[c]}" if c in VO_CACHES else "not attached", flush=True)
+'''),
+    md("## 1. Fit the learners, the calibrated ensemble and the full trust report"),
+    code(r'''try:                                       # optional: TabPFN's weights are gated on Hugging Face
+    from kaggle_secrets import UserSecretsClient
+    os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
+    print("HF_TOKEN secret found: TabPFN can download its weights (if you accepted its licence on huggingface.co)")
+except Exception:
+    print("no HF_TOKEN secret: TabPFN is skipped unless its weights are cached (the other learners are enough)")
+found = sorted(set(glob.glob("/kaggle/input/**/stack_inputs.csv", recursive=True)))
+inputs = found + list(STACK_INPUTS)
+say("1. level-1 inputs: " + (", ".join(inputs) if inputs else "NONE attached: the model uses clinical variables only "
+    "(attach the step 11-14 notebook outputs for the image scores)"))
+T15 = f"{OUT}/trust"
+cmd = [sys.executable, "-m", "src.vitonly.trust", "--out", T15, "--repeats", str(2 if DEBUG else REPEATS),
+       "--jobs", str(JOBS), "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working",
+       "--scores", *SCORES, "--learners", *LEARNERS]
+if inputs: cmd += ["--inputs", *inputs]
+if SITE: cmd.append("--site")
+if not VO_CACHES: cmd.append("--no-kinetic")
+if DEBUG: cmd += ["--limit", "40"]
+run_cmd(cmd)
+RES = pd.read_csv(f"{T15}/results.csv")
+CMPS = pd.read_csv(f"{T15}/comparisons.csv")
+VAL = pd.read_csv(f"{T15}/val_preds.csv", dtype={"pid": str})
+say("1. done")
+'''),
+    md("## 2. Discrimination and the paired comparisons"),
+    code(r'''cols = ["model", "cv_auc", "oof_auc", "oof_ci_lo", "oof_ci_hi", "oof_within_subtype", "oof_within_cohort", "val_auc",
+        "val_ci_lo", "val_ci_hi", "val_within_subtype"]
+print(RES[[c for c in cols if c in RES]].round(3).to_string(index=False))
+print("\nPaired comparisons (b - a):")
+print(CMPS[["comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_ci_lo", "oof_ci_hi", "oof_p", "val_diff", "val_p"]]
+      .round(3).to_string(index=False))
+final = [m for m in RES.model if m.endswith("|ensemble") and "+site" not in m][-1]
+BEST = {"final (calibrated)": "final_calibrated", "clinical ensemble": "clinical|ensemble", "final, uncalibrated": final}
+''' + "\n" + COMPARE_TEAM),
+    md("## 3. Trust: confusion matrices, subgroups, fairness, calibration, decision curve, uncertainty, site transfer"),
+    code(r'''from IPython.display import Image, display
+for f, title in [("confusion.csv", "Confusion matrices at the OOF-chosen operating points"),
+                 ("subgroups.csv", "Subgroups (Youden threshold)"), ("equalized_odds.csv", "Fairness: equalized-odds gaps"),
+                 ("calibration.csv", "Calibration by cohort"), ("decision_curve.csv", "Decision curve (OOF)"),
+                 ("conformal.csv", "Conformal prediction sets (val)"), ("selective.csv", "Risk-coverage and stability (OOF)"),
+                 ("loco.csv", "Leave-one-cohort-out")]:
+    t = pd.read_csv(f"{T15}/{f}")
+    print(f"\n=== {title} ===")
+    print(t.round(3).to_string(index=False) if len(t) else "(empty)")
+display(Image(f"{T15}/calibration_decision_curve.png"))
+'''),
+    md("## 4. Explanations"),
+    code(r'''IMP = pd.read_csv(f"{T15}/importance.csv")
+for m, g in IMP.groupby("method"):
+    print(f"\n=== {m} ===")
+    print(g.sort_values("value", key=abs, ascending=False).round(3).to_string(index=False))
+if os.path.exists(f"{T15}/ebm_shapes.png"):
+    display(Image(f"{T15}/ebm_shapes.png"))
+'''),
+    md("## 5. Report file"),
+    code(r'''from src.vitonly.rcv import md_table
+txt = open(f"{T15}/TRUST_REPORT.md").read()
+txt += "\n## vs the team's models (val, paired DeLong vs the subtype lookup)\n\n" + md_table(CMP) + "\n"
+open(f"{OUT}/RESULTS_step15.md", "w").write(txt)
+print(txt[:6000])
+say(f"wrote {OUT}/RESULTS_step15.md (the full trust report) -- download it from the Output tab (or PUSH_RESULTS)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+
+# ------------------------------------------------------------- step 16 (2026-11-28): foundation-model benchmark
+PREVIOUS_MODELS = r'''# ==== every earlier model, from the team's result files and docs (NOT re-run here; edit if a number changes) ====
+# group, model, input, OOF AUC (train, repeated CV), val AUC, val CI low, val CI high, source
+PREVIOUS = pd.DataFrame([
+    ("clinical", "Subtype lookup (HR/HER2, 3 rows)", "clinical", 0.627, 0.662, 0.58, 0.74, "docs/results.md 2; step 11"),
+    ("clinical", "B0 logistic regression", "clinical", np.nan, 0.639, 0.55, 0.73, "results/A/b0_lr_s0"),
+    ("clinical", "B1 logistic regression", "clinical + box size", np.nan, 0.653, 0.57, 0.74, "results/A/b1_lr_s0"),
+    ("clinical", "Clinical, 10 variables (step 13)", "clinical", 0.688, 0.649, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4b"),
+    ("clinical", "Clinical + tumour volume (step 13)", "clinical + volume", 0.696, 0.656, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4b"),
+    ("image only", "B3 MAE ViT fine-tuned (cache v2)", "image", np.nan, 0.559, 0.47, 0.65, "docs/results.md 4"),
+    ("image only", "Supervised ImageNet ViT fine-tuned", "image", np.nan, 0.538, np.nan, np.nan, "docs/results.md 4a"),
+    ("image only", "DINOv2 fine-tuned, early phase", "image", np.nan, 0.608, 0.52, 0.70, "docs/results.md 4b"),
+    ("image only", "ResNet-18 fine-tuned, early phase", "image", np.nan, 0.626, 0.54, 0.72, "docs/results.md 4b (1-epoch spike)"),
+    ("image only", "Fine-tuned DINOv2 (step 10)", "image", np.nan, 0.611, np.nan, np.nan, "STEPS_11_13 1"),
+    ("image only", "Radiomics only (29 features)", "image features", np.nan, 0.631, 0.54, 0.72, "docs/results.md 8"),
+    ("image only", "Frozen DINOv2, all slices (step 11 vit_all)", "image", 0.597, 0.547, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 2"),
+    ("image only", "Medical Slice Transformer (step 12, mst_noaux)", "image", 0.618, 0.580, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 3"),
+    ("image only", "SimCLR 3D CNN (step 13)", "image", 0.582, 0.577, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4a"),
+    ("image + clinical", "F1 concat fusion (old v1 cache)", "image + clinical", np.nan, 0.678, 0.59, 0.76, "docs/results.md 3"),
+    ("image + clinical", "F2 attention fusion (old v1 cache)", "image + clinical", np.nan, 0.690, 0.60, 0.77, "docs/results.md 3"),
+    ("image + clinical", "Radiomics + subtype", "image features + subtype", np.nan, 0.700, 0.62, 0.78, "docs/results.md 8"),
+    ("image + clinical", "kin16 + subtype + ComBat (step 9)", "image features + subtype", np.nan, 0.673, np.nan, np.nan, "STEPS_11_13 1"),
+    ("image + clinical", "Frozen DINOv2 + subtype (step 11)", "image + subtype", 0.694, 0.630, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 2"),
+    ("image + clinical", "SimCLR 3D + subtype, ComBat (step 13)", "image + subtype", 0.691, 0.674, np.nan, np.nan, "EXPLAIN_STEPS_9_TO_13 4a"),
+    ("image + clinical", "Stack: clinical + volume + SimCLR score (step 13)", "image + clinical", 0.712, 0.670, 0.58, 0.76, "EXPLAIN_STEPS_9_TO_13 4b"),
+    ("image + clinical", "Residual 3D CNN (step 14)", "image + clinical", 0.712, 0.668, np.nan, np.nan, "STEPS_14_15 / thread notes"),
+    ("image + clinical", "Final calibrated ensemble (step 15)", "image + clinical", np.nan, 0.655, np.nan, np.nan, "STEPS_14_15 / TRUST_REPORT"),
+], columns=["group", "model", "input", "oof_auc", "val_auc", "val_ci_lo", "val_ci_hi", "source"])
+PREVIOUS["run"] = "earlier step"
+'''
+
+NB16 = [
+    md("""# Step 16: foundation-model benchmark (GPU T4, ~2-3 h)
+**Question:** does pretraining on *medical* images give better, more site-robust MRI features for pCR than
+pretraining on *natural photos*? Five very different methods (ViT, radiomics, SimCLR, slice transformer, 3D CNN)
+all stop near 0.60 image-only and are at chance on Duke. Either the pre-treatment image holds little pCR signal, or
+every encoder we used learned from the wrong kind of images. This notebook tells the two apart.
+
+**Rule: only the encoder changes.** Same cache, same `sub` input (log pre / wash-in / wash-out), same tumour crop,
+every tumour slice (up to 32) with an area-weighted mean, 32 whitened PCA components inside each fold (so a 2,048-d
+ResNet cannot win by being wider than a 256-d MedSAM), the same L2 logistic regression and the same repeated nested
+CV as steps 11-13. A frozen encoder + linear probe measures what the features already know.
+
+| encoder | pretraining data | how it learned | what it tests |
+|---|---|---|---|
+| `random_vit` | none | none | the floor: does pretraining matter at all? |
+| `vit_sup` | ImageNet photos | labels | natural images + labels |
+| `mae` | ImageNet photos | masked-patch reconstruction | natural images, self-supervised (BreastDCEDL's init) |
+| **`dinov2_b`** | 142M curated photos | self-distillation | best natural-image FM, our current encoder: **the reference** |
+| `biomedclip` | 15M PubMed figure-caption pairs | image-text contrastive | medical domain, image-text |
+| `radimagenet_r50` | 1.35M CT / MRI / ultrasound | radiology labels | radiology domain, supervised (ResNet-50: a CNN, note in the report) |
+| `medsam_b` | ~1.6M medical image-mask pairs | segmentation | medical domain, boundary-focused |
+| SimCLR 3D (step 13) | our own breast MRIs | contrastive, 3D | in-domain extreme (in the final table from step 13) |
+
+What comes out, one analysis per sub-question:
+- **H1 domain**: OOF / val AUC per encoder (image only and + subtype, ComBat off / on), paired vs DINOv2, Holm-corrected.
+- **H2 site robustness**: how well the scanner protocol can be guessed from each encoder's features, before / after
+  ComBat; leave-one-cohort-out AUC, raw and with label-free ComBat.
+- **H3 added value**: clinical + volume, then + each encoder's image score (the step-13 ladder).
+- **H4 data efficiency**: OOF AUC with 10 / 25 / 50 / 100% of the training labels.
+- **Explanation maps** (CAM): which tumour regions push the prediction towards pCR, for the reference and the best
+  medical encoder (exact for a linear probe on mean-pooled tokens; Grad-CAM gives the same map for such a head).
+- **The final table** at the end: every encoder next to every earlier model of the project.
+
+Kaggle setup: Accelerator **GPU T4 x2**, Internet **ON** (BiomedCLIP and MedSAM download from the Hugging Face hub).
+""" + ATTACH_NEW.replace("steps 11-13", "step 16").replace("2026-11-04", "2026-11-28") + """
+- optional, for `radimagenet_r50`: a private Dataset with the RadImageNet **PyTorch** ResNet-50 checkpoint (file name
+  like `RadImageNet-ResNet50.pt`; official weights from the RadImageNet project, check the licence). Without it the
+  encoder is skipped and the report says so.
+- optional, to skip re-embedding after a timeout: attach this notebook's own earlier output (its
+  `embeddings/slices_*_sub.npz` are reused when `REUSE_EMBEDDINGS = True`)."""),
+    params('''STEP = "step16"
+PREFER = "v2"                # cache format when several are attached: v2 = raw mnj-cache2-*, v1 = uint8
+ENCODERS = ["random_vit", "vit_sup", "mae", "dinov2_b", "biomedclip", "radimagenet_r50", "medsam_b"]
+                             # optional extras: "dinov2_s", "dinov2_l" (does model size matter?)
+REFERENCE = "dinov2_b"       # every encoder is compared with this one
+VIT_NORM = "sub"             # the same input for every encoder (step-11 best)
+MAX_SLICES = 32
+MODES = ["image", "+subtype"]
+REPEATS = 5                  # repeated 5-fold CV (DEBUG uses 1)
+FRACS = [0.1, 0.25, 0.5, 1.0]  # data efficiency: fraction of each training fold kept
+RUN_LOCO = True              # leave-one-cohort-out per encoder
+RUN_ADDED_VALUE = True       # clinical + volume + image score (needs the caches for the tumour volume; CPU, ~5 min)
+RUN_CAM = True               # explanation maps for the reference + the best medical encoder (GPU, ~2 min)
+CAM_PATIENTS = 6
+REUSE_EMBEDDINGS = True      # reuse slices_<encoder>_sub.npz found under /kaggle/input (resume after a timeout)
+JOBS = 4
+EXTRA_PIP = ["open_clip_torch"]   # BiomedCLIP; MedSAM comes with transformers
+NEEDS_GPU = True
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 1 CV repeat, tiny-dinov2 only: minutes, checks the notebook
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step16"
+'''),
+    code(SETUP_NEW.replace('NEEDS = "src/vitonly/rcv.py"               # the steps 11-13 code (in the mnj-code-vaib zip made on 2026-11-04 or later)',
+                           'NEEDS = "src/vitonly/fm_bench.py"          # the step-16 code (in the mnj-code-vaib zip made on 2026-11-28 or later)')
+                  .replace("steps 11-13 code", "step-16 code")),
+    code(HELPERS),
+    code(CACHES_CELL),
+    md("""## 1. Embeddings: every encoder on every tumour slice (GPU)
+One subprocess per encoder, so a failed download (e.g. no RadImageNet weights) skips that encoder only. Each
+`slices_<encoder>_sub.npz` is saved under `embeddings/`: make a Dataset from this notebook's output to reuse them.
+Typical T4 times: ViT-B models ~10-20 min each, MedSAM (1024 px input) ~60-90 min."""),
+    code(r'''EMB_DIR = f"{OUT}/embeddings"
+os.makedirs(EMB_DIR, exist_ok=True)
+RUN_ENCODERS = ["tiny-dinov2"] if DEBUG else list(ENCODERS)
+SKIPPED = {}
+for enc in RUN_ENCODERS:
+    target = f"{EMB_DIR}/slices_{enc}_{VIT_NORM}.npz"
+    old = sorted(glob.glob(f"/kaggle/input/**/slices_{enc}_{VIT_NORM}.npz", recursive=True)) if REUSE_EMBEDDINGS else []
+    if old and not DEBUG:
+        shutil.copy(old[0], target); say(f"1. {enc}: reused {old[0]}"); continue
+    if budget_left() < 1.0:
+        SKIPPED[enc] = "time budget"; say(f"1. {enc}: SKIPPED, less than 1 h of the time budget left"); continue
+    cmd = [sys.executable, "-m", "src.vitonly.slice_embed", "--out", EMB_DIR, "--backbone", enc, "--norm", VIT_NORM,
+           "--max-slices", str(MAX_SLICES), "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working"]
+    if DEBUG: cmd += ["--limit", "40"]
+    if DEBUG and not torch.cuda.is_available(): cmd.append("--cpu")
+    say(f"1. {enc}: embedding starts")
+    try:
+        run_cmd(cmd)
+    except subprocess.CalledProcessError:
+        SKIPPED[enc] = "failed (weights / download / memory): see the log above"
+        say(f"1. {enc}: FAILED -> skipped, the benchmark goes on without it")
+if DEBUG:                                  # two stand-ins so the comparisons run in a debug check
+    e = dict(np.load(f"{EMB_DIR}/slices_tiny-dinov2_{VIT_NORM}.npz", allow_pickle=True))
+    rng = np.random.default_rng(0)
+    for name in ("dinov2_b", "random_vit"):
+        e2 = dict(e); e2["emb"] = (e["emb"].astype(np.float32) + rng.normal(0, .1, e["emb"].shape)).astype(np.float16)
+        np.savez(f"{EMB_DIR}/slices_{name}_{VIT_NORM}.npz", **e2)
+DONE = sorted(os.path.basename(f)[7:-len(VIT_NORM) - 5] for f in glob.glob(f"{EMB_DIR}/slices_*_{VIT_NORM}.npz"))
+say(f"1. embeddings ready: {DONE} | skipped: {SKIPPED or 'none'}")
+'''),
+    md("""## 2. Benchmark: H1 domain, H2 site robustness, H3 added value, H4 data efficiency (CPU, ~20-40 min)
+`src/vitonly/fm_bench.py`: the step-11 scorer (`rcv.py`) on each encoder's embeddings, then the site-leakage probe,
+leave-one-cohort-out, the clinical ladder and the label-fraction curves."""),
+    code(r'''SC = f"{OUT}/bench"
+cmd = [sys.executable, "-m", "src.vitonly.fm_bench", "--embeddings", EMB_DIR, "--norm", VIT_NORM, "--out", SC,
+       "--reference", REFERENCE, "--modes", *MODES, "--repeats", str(1 if DEBUG else REPEATS),
+       "--fracs", *map(str, FRACS), "--jobs", str(JOBS), "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working",
+       "--skipped", "; ".join(f"{k}: {v}" for k, v in SKIPPED.items())]
+if not RUN_LOCO: cmd.append("--no-loco")
+if not RUN_ADDED_VALUE: cmd.append("--no-added-value")
+if DEBUG: cmd += ["--limit", "40"]
+say("2. benchmark starts")
+run_cmd(cmd)
+RES = pd.read_csv(f"{SC}/results.csv"); RES["combat"] = RES.combat.astype(str).str.lower() == "true"
+CMPS = pd.read_csv(f"{SC}/comparisons.csv")
+SUMM = pd.read_csv(f"{SC}/summary_encoders.csv")
+LEAK = pd.read_csv(f"{SC}/site_leakage.csv")
+LOCO = pd.read_csv(f"{SC}/loco.csv") if os.path.getsize(f"{SC}/loco.csv") > 2 else pd.DataFrame()
+EFF = pd.read_csv(f"{SC}/data_efficiency.csv")
+ADD = pd.read_csv(f"{SC}/added_value.csv") if os.path.exists(f"{SC}/added_value.csv") else pd.DataFrame()
+VAL = pd.read_csv(f"{SC}/val_preds.csv", dtype={"pid": str})
+say(f"2. done: {len(SUMM)} encoders")
+print(SUMM.round(3).to_string(index=False))
+'''),
+    md("## 3. Figures: AUC per encoder, site leakage, data efficiency, leave-one-cohort-out"),
+    code(r'''COL = {"none": "#9a9a9a", "natural": "#3b75af", "medical": "#c8553d", "other": "#6a6a6a"}
+lk = float(RES.loc[RES.set == "subtype_lookup", "oof_auc"].iloc[0])
+s = SUMM.sort_values("oof_image")
+fig, axes = plt.subplots(1, 3, figsize=(17, 0.5 * len(s) + 2.5))
+ax = axes[0]
+y = np.arange(len(s))
+ax.barh(y, s.oof_image, color=[COL.get(f, "#666") for f in s.family], alpha=.9, label="OOF (train, low noise)")
+ax.errorbar(s.val_image, y, xerr=[s.val_image - s.val_ci_lo, s.val_ci_hi - s.val_image], fmt="ko", ms=4, lw=1,
+            label="val (95% CI)")
+ax.axvline(0.5, color="#bbb", lw=1); ax.axvline(lk, color="k", ls="--", lw=1, label=f"subtype lookup {lk:.3f}")
+ax.set_yticks(y, [f"{e} ({f})" for e, f in zip(s.encoder, s.family)])
+ax.set_xlim(min(0.4, np.nanmin(s[["oof_image", "val_ci_lo"]].values) - .02), max(0.8, np.nanmax(s[["oof_image", "val_ci_hi"]].values) + .02))
+ax.set_xlabel("AUC, image only"); ax.set_title("H1: AUC by encoder"); ax.legend(fontsize=7, loc="lower right")
+ax = axes[1]
+if len(LEAK):
+    l = LEAK.set_index("encoder").reindex(s.encoder)
+    ax.barh(y - .2, l["raw"], .4, label="raw", color="#888"); ax.barh(y + .2, l["combat"], .4, label="after ComBat", color="#2a9d8f")
+    ax.axvline(float(l.chance.iloc[0]), color="k", ls="--", lw=1, label="chance")
+    ax.set_yticks(y, s.encoder); ax.set_xlabel("balanced accuracy, guessing the scanner protocol")
+    ax.set_title("H2a: scanner signal in the features\n(lower = more robust)"); ax.legend(fontsize=7)
+ax = axes[2]
+fam = SUMM.set_index("encoder").family
+fr = [c for c in EFF.columns if c.endswith("%")]
+for enc, r in EFF.set_index("encoder").iterrows():
+    ax.plot([float(c[:-1]) for c in fr], r[fr].astype(float).values, "o-", color=COL.get(fam.get(enc, "other"), "#666"),
+            label=enc)
+ax.set_xscale("log"); ax.set_xticks([float(c[:-1]) for c in fr], [c for c in fr]); ax.minorticks_off()
+ax.set_xlabel("% of training labels used"); ax.set_ylabel("OOF AUC"); ax.set_title("H4: data efficiency")
+ax.legend(fontsize=7)
+plt.tight_layout(); plt.savefig(f"{OUT}/fig_encoders.png", dpi=130); plt.show()
+if len(LOCO):
+    piv = LOCO.pivot_table(index="encoder", columns=["held_out", "variant"], values="auc").reindex(s.encoder[::-1])
+    fig, ax = plt.subplots(figsize=(1.2 * piv.shape[1] + 3, 0.45 * len(piv) + 1.5))
+    im = ax.imshow(piv.values, cmap="RdBu_r", vmin=0.35, vmax=0.75)
+    ax.set_xticks(range(piv.shape[1]), [f"{a}\n{b}" for a, b in piv.columns], fontsize=8); ax.set_yticks(range(len(piv)), piv.index)
+    for i in range(piv.shape[0]):
+        for j in range(piv.shape[1]):
+            ax.text(j, i, f"{piv.values[i, j]:.2f}", ha="center", va="center", fontsize=8)
+    ax.set_title("H2b: leave-one-cohort-out AUC (trained without that cohort)"); plt.colorbar(im, ax=ax, shrink=.8)
+    plt.tight_layout(); plt.savefig(f"{OUT}/fig_loco.png", dpi=130); plt.show()
+print("Paired comparisons (b - a; Holm-corrected p over the encoders):")
+print(CMPS[["question", "comparison", "oof_auc_a", "oof_auc_b", "oof_diff", "oof_p", "oof_p_holm", "val_diff", "val_p"]]
+      .round(3).to_string(index=False))
+'''),
+    md("""## 4. Explanation maps (CAM): where does each encoder see pCR?
+The probe is linear and the patient vector is a (weighted) mean of patch tokens, so every patch's share of the
+pCR logit is exactly `w . token` (`fm_bench.linear_map`): a class activation map. Red = pushes towards pCR, blue =
+towards residual disease. Shown on the early post-contrast channel of the largest tumour slice, for the val patients
+the reference model is most sure about. Use these as a sanity check (does the map sit on the tumour and its rim, or
+on the background / crop border?), not as proof of biology."""),
+    code(r'''if RUN_CAM and not DEBUG:
+    from src.vitonly import fm_zoo
+    from src.vitonly.fm_bench import cam_maps
+    from src.vitonly.slabs import load_slab, raw
+    from src.vitonly.norms import make_views
+    from src.vitonly.roi import roi_area_per_slice
+    from src.data.transforms import eval_transform
+    MAPS = np.load(f"{SC}/linear_maps.npz")
+    med = SUMM[SUMM.family == "medical"].encoder.tolist()
+    show_enc = [REFERENCE] + med[:1]
+    col = f"{REFERENCE}|image|raw"
+    v = VAL.dropna(subset=[col]).sort_values(col)
+    pts = pd.concat([v.tail(CAM_PATIENTS // 2), v.head(CAM_PATIENTS - CAM_PATIENTS // 2)])
+    from src.vitonly.radiomics2 import load_table
+    TAB, CACH, _ = load_table(["/kaggle/input", "/kaggle/working"], PREFER, COH)
+    TAB = TAB.set_index(TAB.pid.astype(str))
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    fig, axes = plt.subplots(len(show_enc) + 1, len(pts), figsize=(2.6 * len(pts), 2.7 * (len(show_enc) + 1)), squeeze=False)
+    imgs = {}
+    for j, r in enumerate(pts.itertuples()):
+        t = TAB.loc[r.pid]; slab = load_slab(f"{CACH[t.cohort]}/{r.pid}.npz")
+        idx = np.arange(slab["t0"], max(slab["t1"], slab["t0"] + 1))
+        k = idx[[int(np.argmax(roi_area_per_slice(slab, idx)))]]
+        imgs[r.pid] = make_views(slab, k, VIT_NORM, "tumor", float(t.xy_spacing), zoom=1.6, x_raw=raw(slab, k))   # (1, 3, 240, 240)
+        axes[0][j].imshow(imgs[r.pid][0, 1, 8:-8, 8:-8].numpy(), cmap="gray")
+        axes[0][j].set_title(f"{r.pid} | pCR={int(r.label)} | p={pts.loc[pts.pid == r.pid, col].iloc[0]:.2f}", fontsize=8)
+    for i, enc in enumerate(show_enc, start=1):
+        try:
+            m = fm_zoo.make(enc).to(dev)
+        except Exception as e:
+            say(f"4. CAM {enc}: cannot load ({e})"); continue
+        w = MAPS[f"{enc}__w"]
+        for j, r in enumerate(pts.itertuples()):
+            x = eval_transform(imgs[r.pid].to(dev).unsqueeze(0), m.mean, m.std)[0]
+            c = cam_maps(m, x, w)[0]
+            c = torch.nn.functional.interpolate(torch.tensor(c)[None, None], size=(224, 224), mode="bilinear")[0, 0].numpy()
+            lim = np.abs(c).max() + 1e-9
+            axes[i][j].imshow(imgs[r.pid][0, 1, 8:-8, 8:-8].numpy(), cmap="gray")
+            axes[i][j].imshow(c, cmap="RdBu_r", vmin=-lim, vmax=lim, alpha=.45)
+        axes[i][0].set_ylabel(enc, fontsize=9)
+        del m; torch.cuda.empty_cache()
+    for a in axes.ravel(): a.set_xticks([]); a.set_yticks([])
+    plt.suptitle("Patch contribution to the pCR logit (red = towards pCR)", fontsize=10)
+    plt.tight_layout(); plt.savefig(f"{OUT}/fig_cam.png", dpi=130); plt.show()
+else:
+    say("4. explanation maps skipped (RUN_CAM = False or DEBUG)")
+'''),
+    md("## 5. Val: the encoders against the team's models (paired DeLong vs the subtype lookup)"),
+    code(r'''BEST = {}
+for e in SUMM.encoder:
+    BEST[f"{e} (image)"] = f"{e}|image|raw"
+    if f"clinical + volume + {e}" in VAL: BEST[f"clinical + volume + {e}"] = f"clinical + volume + {e}"
+if "clinical + volume" in VAL: BEST["clinical + volume"] = "clinical + volume"
+''' + COMPARE_TEAM),
+    md("""## 6. The final table: every model of the project, side by side
+Earlier models come from their saved results (listed with the source; not re-run here). The new rows come from this
+run. **Read OOF first** (all ~1,100 train patients); val has a 95% CI of about +-0.08, so val differences under ~0.08
+between two rows are not evidence. The test set is still untouched."""),
+    code(PREVIOUS_MODELS + r'''
+new = []
+for r in SUMM.itertuples():
+    new.append(("image only", f"{r.encoder} frozen + probe ({r.family})", "image", r.oof_image, r.val_image,
+                r.val_ci_lo, r.val_ci_hi, "this run (step 16)"))
+    row = SUMM.set_index("encoder").loc[r.encoder]
+    new.append(("image + clinical", f"{r.encoder} + subtype", "image + subtype", row["oof_+subtype"],
+                row["val_+subtype"], np.nan, np.nan, "this run (step 16)"))
+for _, r in ADD.iterrows():
+    img = isinstance(r.encoder, str) and r.encoder != ""
+    new.append(("image + clinical" if img else "clinical", r.model, "clinical + volume" + (" + image" if img else ""),
+                r.oof_auc, r.val_auc, r.val_ci_lo, r.val_ci_hi, "this run (step 16)"))
+NEW = pd.DataFrame(new, columns=["group", "model", "input", "oof_auc", "val_auc", "val_ci_lo", "val_ci_hi", "source"])
+NEW["run"] = "step 16"
+ALL = pd.concat([PREVIOUS, NEW], ignore_index=True)
+ALL["group"] = pd.Categorical(ALL.group, ["clinical", "image only", "image + clinical"], ordered=True)
+ALL = ALL.sort_values(["group", "oof_auc", "val_auc"], ascending=[True, False, False], na_position="last")
+ALL.to_csv(f"{OUT}/SUMMARY_ALL_MODELS.csv", index=False)
+print(ALL.drop(columns=["source"]).round(3).to_string(index=False))
+
+# the summary board: one picture with every model (val AUC with CI where known; OOF as a diamond)
+A = ALL.reset_index(drop=True)
+fig, ax = plt.subplots(figsize=(10, 0.27 * len(A) + 1.5))
+yy = np.arange(len(A))[::-1]
+gc = {"clinical": "#6c757d", "image only": "#3b75af", "image + clinical": "#2a9d8f"}
+for y_, r in zip(yy, A.itertuples()):
+    c = gc[str(r.group)]
+    if r.val_ci_lo == r.val_ci_lo:
+        ax.plot([r.val_ci_lo, r.val_ci_hi], [y_, y_], color=c, lw=1.5, alpha=.6)
+    ax.plot(r.val_auc, y_, "o", color=c, mec="k" if r.run == "step 16" else c, mew=1.2, ms=6)
+    if r.oof_auc == r.oof_auc:
+        ax.plot(r.oof_auc, y_, "D", color="white", mec=c, mew=1.5, ms=5)
+ax.axvline(0.662, color="k", ls="--", lw=1); ax.text(0.663, yy[0] + .6, "subtype lookup (val)", fontsize=7)
+ax.axvline(0.5, color="#ccc", lw=1)
+ax.set_yticks(yy, [("* " if r.run == "step 16" else "") + r.model for r in A.itertuples()], fontsize=7)
+ax.set_xlim(min(0.45, np.nanmin(A[["val_auc", "oof_auc"]].values) - .02), max(0.82, np.nanmax(A[["val_auc", "oof_auc"]].values) + .02))
+ax.set_xlabel("AUC   (dot = val with 95% CI, diamond = OOF on train;  * = new in step 16)")
+ax.set_title("All models so far, grouped: clinical | image only | image + clinical")
+plt.tight_layout(); plt.savefig(f"{OUT}/fig_summary_all_models.png", dpi=140); plt.show()
+'''),
+    md("## 7. Results file\n`RESULTS_step16.md` = the benchmark report + the val comparison + the final table of every model."),
+    code(r'''from src.vitonly.rcv import md_table
+txt = open(f"{SC}/RESULTS.md").read()
+txt += "\n## Encoders vs the team's models (val, paired DeLong vs the subtype lookup)\n\n" + md_table(CMP) + "\n"
+txt += "\n## Every model of the project (earlier rows from their saved results, not re-run)\n\n" + md_table(ALL) + "\n"
+open(f"{OUT}/RESULTS_step16.md", "w").write(txt)
+say(f"wrote {OUT}/RESULTS_step16.md, SUMMARY_ALL_MODELS.csv and the figures -- download them from the Output tab (or PUSH_RESULTS)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+
+# ------------------------------------------------------------- steps 17-18 (2026-12-01): explain/fairness, robustness/uncertainty
+_OLD_NEEDS = 'NEEDS = "src/vitonly/rcv.py"               # the steps 11-13 code (in the mnj-code-vaib zip made on 2026-11-04 or later)'
+SETUP_1718 = (SETUP_NEW.replace(_OLD_NEEDS, 'NEEDS = "src/vitonly/robust18.py"          # the steps 17-18 code (in the mnj-code-vaib zip made on 2026-12-01 or later)')
+              .replace("steps 11-13 code", "steps 17-18 code"))
+assert "robust18.py" in SETUP_1718
+ATTACH_1718 = (ATTACH_NEW.replace("steps 11-13", "steps 17-18").replace("2026-11-04", "2026-12-01")
+               .replace("docs/vaib/STEPS_11_13.md", "docs/vaib/STEPS_17_18.md"))
+
+CACHES_OPTIONAL = r'''# ==== which cache is used for each cohort (optional here: only the image analyses and the kinetic score need them) ====
+from src.vitonly.slabs import find_caches as vo_find_caches, cache_label
+VO_CACHES = vo_find_caches(["/kaggle/input", "/kaggle/working"], PREFER)
+say(f"caches found: {len(VO_CACHES)} cohorts" + ("" if VO_CACHES else " (fine: the tabular analyses still run; the image analyses are skipped)"))
+for c in COH:
+    print(f"  {c:6s}", f"{cache_label(VO_CACHES[c])}  {VO_CACHES[c]}" if c in VO_CACHES else "not attached", flush=True)
+'''
+
+FIND_INPUTS_1718 = r'''# ==== the earlier steps' outputs: every folder with oof_preds.csv / val_preds.csv / stack_inputs.csv ====
+OOF_DIRS = sorted({os.path.dirname(p) for pat in ("oof_preds.csv", "stack_inputs.csv")
+                   for p in glob.glob(f"/kaggle/input/**/{pat}", recursive=True)} | set(EXTRA_INPUTS))
+say(f"{len(OOF_DIRS)} output folders of earlier steps found:")
+for p in OOF_DIRS: print("  ", p)
+if not OOF_DIRS:
+    print("  NONE: attach the outputs of steps 11-15 (+ Add Input -> Your Work -> Notebooks). Without them only a model "
+          "re-fitted here (clinical variables + the kinetic score) is analysed, and the 'all models' tables have 2-3 rows.")
+'''
+
+SHOW_HELPER_1718 = r'''from IPython.display import Image, display
+def show(folder, f, title, cols=None, n=80):
+    p = f"{folder}/{f}"
+    if not os.path.exists(p):
+        print(f"\n=== {title}: (not produced)"); return None
+    try:
+        t = pd.read_csv(p)
+    except pd.errors.EmptyDataError:
+        print(f"\n=== {title}: (empty: this analysis was skipped, e.g. no caches / encoder attached)"); return None
+    print(f"\n=== {title} ===")
+    if cols: t = t[[c for c in cols if c in t]]
+    print(t.round(3).head(n).to_string(index=False) if len(t) else "(empty)")
+    return t
+def show_img(folder, f):
+    if os.path.exists(f"{folder}/{f}"): display(Image(f"{folder}/{f}"))
+'''
+
+NB17 = [
+    md("""# Step 17: how well, how fairly and how explainably does each model work? (CPU, ~15-30 min; GPU only speeds up the image part)
+**This notebook answers the professor's questions about the models we built in steps 9-16, with numbers.** It does not
+train a new, bigger model: it audits the existing ones (their out-of-fold and val predictions are already on disk) and
+refits only small, transparent models where an analysis needs one.
+
+| the professor asked | what this notebook does | file |
+|---|---|---|
+| *sensitivity, specificity and other measures for all the models* | every model (best 3 per step + the final model + clinical + subtype lookup): AUC, AUPRC, Brier, ECE; sensitivity, specificity, PPV, NPV, balanced accuracy, F1, MCC, likelihood ratios at three operating points chosen on OOF (balanced / rule-out sens 90% / rule-in spec 90%), Wilson CIs | `zoo_summary.csv`, `zoo_metrics.csv` |
+| *statistical point of view* | paired bootstrap vs the lookup and the final model, **Holm-corrected** for testing many models; a **power table** (what AUC gap can 177 val patients detect? how many patients would +0.02 need?) | `zoo_vs_ref.csv`, `power.csv` |
+| *does it work equitably across patient groups? how fair is the model? demographic / ethical differences* | per group (cohort, subtype, age, menopause, race): AUC, calibration, flag rate (demographic parity), TPR / FPR (equalized odds), PPV; **gaps with bootstrap CIs against the largest group**; **calibration tests** (does a predicted 30% mean 30% in every group?); who is in the data; **does removing age / menopause / race make the model fairer?** | `fairness_*.csv`, `calibration_test.csv`, `representation.csv`, `blind_vs_aware.csv` |
+| *explainability is important* | what each kind of input is worth (drop-group ablation, paired); is every effect in the clinically expected direction?; **why this patient** (exact contributions); | `grouped_importance.csv`, `plausibility.csv`, `patient_explanations.csv`, `patient_cards.png` |
+| *is the model predicting for the right person?* | who is flagged and who is missed (TP / FP / FN / TN profile); for the image model, **occlusion**: does its score change when the tumour is erased more than when the surroundings are? which MRI phase does it use? | `error_profile.csv`, `occlusion_*.csv`, `occlusion_map.png` |
+
+Kaggle setup: Accelerator **None** is enough (GPU T4 only speeds the occlusion), Internet **ON**.
+""" + ATTACH_1718 + """
+**Attach the outputs of your step 11, 12, 13, 14, 15 (and 16) notebooks** (+ Add Input -> Your Work -> Notebooks):
+their `oof_preds.csv` / `val_preds.csv` / `stack_inputs.csv` are found automatically. For the image occlusion also
+the **step-13 output** (it holds `encoder_ssl.pt`) and the caches."""),
+    params('''STEP = "step17"
+PREFER = "v2"
+ZOO_TOP = 3                  # best columns per earlier step shown in the "all models" tables
+LEARNERS = ["lr", "gbm"]     # the small models refitted for the ablations (unavailable ones are skipped)
+REPEATS = 2                  # repeated 5-fold CV for the refitted models (DEBUG uses 1)
+RUN_IMAGE = True             # occlusion analysis of the 3D image encoder (needs the caches + the step-13 output)
+OCCLUSION_N = 60             # val patients explained by occlusion (33 forward passes each)
+JOBS = 4
+EXTRA_INPUTS = []            # extra folders with oof_preds.csv / stack_inputs.csv (attached outputs are found anyway)
+EXTRA_PIP = ["statsmodels"]
+NEEDS_GPU = False
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, 1 CV repeat (a few minutes)
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step17"
+'''),
+    code(SETUP_1718),
+    code(HELPERS),
+    code(CACHES_OPTIONAL),
+    md("## 1. Find the earlier steps' outputs and run the audit"),
+    code(FIND_INPUTS_1718 + r'''
+S17 = f"{OUT}/explain"
+cmd = [sys.executable, "-m", "src.vitonly.explain17", "--out", S17, "--zoo-top", str(ZOO_TOP), "--learners", *LEARNERS,
+       "--repeats", str(1 if DEBUG else REPEATS), "--jobs", str(JOBS), "--prefer", PREFER,
+       "--cache-root", "/kaggle/input", "/kaggle/working", "--occlusion-n", str(6 if DEBUG else OCCLUSION_N)]
+if OOF_DIRS: cmd += ["--inputs", *OOF_DIRS]
+if not RUN_IMAGE: cmd.append("--no-image")
+if DEBUG: cmd += ["--limit", "40"]
+if DEBUG and not torch.cuda.is_available(): cmd += ["--cpu", "--workers", "0"]
+say("1. the audit starts (prints a [explain17 ...] line per step)")
+run_cmd(cmd)
+say("1. done")
+'''),
+    md("## 2. Every model: sensitivity, specificity and the other measures; is a difference real?"),
+    code(SHOW_HELPER_1718 + r'''
+SUMM = show(S17, "zoo_summary.csv", "Every model (val unless stated; the Youden threshold was chosen on OOF)")
+show(S17, "zoo_metrics.csv", "Three operating points per model (sensitivity, specificity, PPV, NPV, F1, MCC, LR+/-)",
+     ["model", "set", "operating_point", "threshold", "sensitivity", "specificity", "PPV", "NPV", "balanced_accuracy", "F1", "MCC",
+      "LR_plus", "LR_minus", "flagged_pct", "sens_ci_lo", "sens_ci_hi", "spec_ci_lo", "spec_ci_hi"], n=60)
+show(S17, "zoo_vs_ref.csv", "Paired AUC differences vs the lookup / final model (Holm-corrected p)")
+show(S17, "power.csv", "What can the data detect? (power)")
+'''),
+    md("## 3. Fairness: does it work equitably across patient groups?"),
+    code(r'''REP = show(S17, "representation.csv", "Who is in the data (all cohorts)")
+show(S17, "fairness_groups.csv", "Per group: AUC, calibration, flag rate, TPR, FPR, PPV", n=120)
+show(S17, "fairness_gaps.csv", "Gaps against the largest group with 95% CIs (DISPARITY = CI excludes 0 and the gap is large)", n=120)
+show(S17, "calibration_test.csv", "Does the score mean the same thing in every group? (p-values)")
+show(S17, "blind_vs_aware.csv", "Does removing age / menopause / race make the model fairer?")
+'''),
+    md("## 4. Explainability: what does it rely on, is it plausible, why this patient, who is flagged?"),
+    code(r'''show(S17, "grouped_importance.csv", "What each kind of input is worth (AUC drop when removed, paired)")
+show(S17, "plausibility.csv", "Does every effect point the way clinical knowledge says?")
+show(S17, "patient_explanations.csv", "Why did it say that for these patients?", n=20)
+show(S17, "error_profile.csv", "Who is flagged and who is missed?")
+show_img(S17, "patient_cards.png")
+show(S17, "occlusion_channels.csv", "Image model: which MRI phase does it use?")
+show(S17, "occlusion_patients.csv", "Image model: does it look at the tumour? (per patient)", n=10)
+show_img(S17, "occlusion_map.png")
+'''),
+    md("## 5. Report file"),
+    code(r'''txt = open(f"{S17}/EXPLAIN_FAIRNESS_REPORT.md", encoding="utf-8").read()
+open(f"{OUT}/RESULTS_step17.md", "w", encoding="utf-8").write(txt)
+print(txt[:5000])
+say(f"wrote {OUT}/RESULTS_step17.md (the full report; the first lines are the plain-language verdicts)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+NB18 = [
+    md("""# Step 18: is it robust, what happens out of distribution, why is it uncertain, and when do we hold back? (CPU ~20-40 min; GPU T4 makes the image part ~3 min)
+**This notebook answers the second half of the professor's list.** The model analysed is the step-15 kind (clinical +
+tumour size + the image models' out-of-fold scores), bagged (every patient gets a spread of predictions from 20+
+resampled models, which is the model's own disagreement) and Platt-calibrated.
+
+| the professor asked | what this notebook does | file |
+|---|---|---|
+| *is it robust under perturbation? can it withstand noise?* | held-out patients' inputs are perturbed and re-scored (the model is **not** retrained): age error, tumour-size error, HR / HER2 misclassification (5-20%), image-score noise, missing image scores, missing demographics, a realistic mix. **Image perturbations** on the frozen 3D encoder: noise, gain, gamma, blur, coil bias field, phase misregistration, missing slices, half resolution, off-centre crop, missing late phase, a combined scanner shift. AUC change with paired CI, % of patients whose call flips, rank correlation | `perturbation_tabular.csv`, `perturbation_image.csv` |
+| *does it remain reliable under real-world variation? the OOD problem* | **leave-one-cohort-out** (an unseen site) with calibration and a quick local recalibration; **can we detect** the new site (Mahalanobis distance AUC)? does distance predict error? how recognisable is each cohort (domain classifier)? | `loco.csv`, `ood_detection.csv`, `ood_vs_error.csv`, `domain_shift.csv` |
+| *why might a model be uncertain? data vulnerability and model vulnerability* | uncertainty split into **aleatoric (data)** and **epistemic (model)** with the BALD decomposition, per group; which patients are model-uncertain (regression on size, unusual inputs, missing data, cohort, subtype); a **learning curve** (does more data shrink the model part?) | `uncertainty_groups.csv`, `uncertainty_drivers.csv`, `learning_curve.csv`, `uncertainty_vs_error.csv` |
+| *cohort-dependency uncertainty* | AUC per cohort and a **random-effects meta-analysis**: between-cohort variance tau^2, I^2, and the prediction interval for a NEW site | `cohort_heterogeneity.csv` |
+| *threshold? how to treat? how far is it considerable?* | sensitivity / specificity / PPV / NPV / net benefit across thresholds; **cost-weighted thresholds** (a missed responder costs r times a false alarm); a **three-zone policy** (unlikely / uncertain-defer / likely) with the observed pCR rate and CI per zone and cohort; **coverage curve** (how much deferral pays); a **safe operating envelope** (in-distribution, complete inputs, low model disagreement) with performance inside vs outside | `thresholds.csv`, `cost_thresholds.csv`, `zones.csv`, `coverage_curve.csv`, `envelope.csv`, `policy.png` |
+
+Kaggle setup: Accelerator **GPU T4 x2** recommended (only the image perturbations use it; they also run on the CPU,
+slowly), Internet **ON**.
+""" + ATTACH_1718 + """
+**Attach the outputs of your step 11-14 notebooks** (their `stack_inputs.csv` give the image scores) and the **step-13
+output** (it holds `encoder_ssl.pt`, needed for the image perturbations)."""),
+    params('''STEP = "step18"
+PREFER = "v2"
+LEARNERS = ["lr", "gbm"]
+DRAWS = 5                    # random draws per tabular perturbation (DEBUG uses 2)
+BAG_OOF = 10                 # bootstrap models per learner and CV fold (members = BAG x learners)
+BAG_VAL = 30
+REPEATS = 2                  # repeats for the kinetic level-1 score (DEBUG uses 1)
+RUN_IMAGE = True             # image perturbations + image OOD (needs the caches and the step-13 output)
+IMAGE_N = 400                # patients used for the image perturbations (all val + a train sample)
+JOBS = 4
+EXTRA_INPUTS = []
+EXTRA_PIP = ["statsmodels"]
+NEEDS_GPU = False
+TIME_BUDGET_H = 11.0
+DEBUG = False                # True: 40 patients per split, small bags (a few minutes)
+PUSH_RESULTS = False
+NOTEBOOK_NAME = "step18"
+'''),
+    code(SETUP_1718),
+    code(HELPERS),
+    code(CACHES_OPTIONAL),
+    md("## 1. Bagged calibrated model, perturbations, OOD, uncertainty and the decision policy"),
+    code(FIND_INPUTS_1718 + r'''
+S18 = f"{OUT}/robust"
+cmd = [sys.executable, "-m", "src.vitonly.robust18", "--out", S18, "--learners", *LEARNERS,
+       "--draws", str(2 if DEBUG else DRAWS), "--bag-oof", str(3 if DEBUG else BAG_OOF), "--bag-val", str(6 if DEBUG else BAG_VAL),
+       "--repeats", str(1 if DEBUG else REPEATS), "--jobs", str(JOBS), "--image-n", str(24 if DEBUG else IMAGE_N),
+       "--prefer", PREFER, "--cache-root", "/kaggle/input", "/kaggle/working"]
+if OOF_DIRS: cmd += ["--inputs", *OOF_DIRS]
+if not RUN_IMAGE: cmd.append("--no-image")
+if DEBUG: cmd += ["--limit", "40"]
+if DEBUG and not torch.cuda.is_available(): cmd += ["--cpu", "--workers", "0"]
+say("1. starts (prints a [robust18 ...] line per step)")
+run_cmd(cmd)
+say("1. done")
+'''),
+    md("## 2. Robustness: noise, input errors, image perturbations"),
+    code(SHOW_HELPER_1718 + r'''
+show(S18, "perturbation_tabular.csv", "Tabular perturbations: AUC change, paired CI, % calls flipped (OOF = ~1,100 patients)",
+     ["set", "family", "perturbation", "auc_clean", "auc_perturbed", "auc_change", "paired_ci_lo", "paired_ci_hi", "paired_p",
+      "class_flips_pct", "rank_correlation_with_clean"], n=60)
+show_img(S18, "perturbation_tabular.png")
+show(S18, "perturbation_image.csv", "Image perturbations (frozen 3D encoder + probe)",
+     ["family", "perturbation", "n_patients", "auc_clean", "auc_perturbed", "auc_change", "paired_ci_lo", "paired_ci_hi", "paired_p",
+      "class_flips_pct", "rank_correlation_with_clean"])
+'''),
+    md("## 3. Out of distribution: an unseen site, can we tell, does it hurt?"),
+    code(r'''show(S18, "loco.csv", "Leave-one-cohort-out (+ local recalibration)")
+show(S18, "ood_detection.csv", "Can a distance score tell the new site apart? (AUC; 0.5 = no)")
+show(S18, "ood_vs_error.csv", "Does distance from the training data predict errors?")
+show(S18, "domain_shift.csv", "How recognisable is each cohort? (site-shortcut risk)")
+'''),
+    md("## 4. Why is it uncertain? Data vs model; cohort dependency"),
+    code(r'''show(S18, "uncertainty_groups.csv", "Aleatoric (data) vs epistemic (model) uncertainty, bits", n=60)
+show(S18, "uncertainty_drivers.csv", "Which patients are model-uncertain?")
+show(S18, "learning_curve.csv", "Does more training data help? (model vulnerability)")
+show(S18, "uncertainty_vs_error.csv", "Does uncertainty flag errors?")
+show(S18, "cohort_heterogeneity.csv", "AUC per cohort and random-effects heterogeneity")
+'''),
+    md("## 5. Thresholds, the decision policy, how far to defer, the safe envelope"),
+    code(r'''show(S18, "thresholds.csv", "Operating characteristics across thresholds", n=40)
+show(S18, "cost_thresholds.csv", "Cost-weighted thresholds (missed responder costs r x a false alarm)")
+show(S18, "zones.csv", "Three-zone policy: observed pCR rate per zone", n=60)
+show(S18, "coverage_curve.csv", "How far to defer: performance when answering only the most certain patients")
+show(S18, "envelope.csv", "Inside vs outside the safe operating envelope", n=40)
+show_img(S18, "policy.png")
+'''),
+    md("## 6. Report file"),
+    code(r'''txt = open(f"{S18}/ROBUSTNESS_UNCERTAINTY_REPORT.md", encoding="utf-8").read()
+open(f"{OUT}/RESULTS_step18.md", "w", encoding="utf-8").write(txt)
+print(txt[:5000])
+say(f"wrote {OUT}/RESULTS_step18.md (the full report; the first lines are the plain-language verdicts)")
+'''),
+    code(PUSH.replace("if PUSH_RESULTS:", "if PUSH_RESULTS and not DEBUG:")),
+]
+
+
 def step1_for(cohort, letter, size):
     """step1 with COHORT fixed: one notebook per cohort, so each keeps its own output (Kaggle makes a Dataset
     from a notebook's latest version only; re-running one notebook with another COHORT would replace it)."""
@@ -1644,7 +2846,13 @@ NOTEBOOKS = {"step0_demo_download_check.ipynb": NB00,
              "step4_probe_sweep.ipynb": NB03, "step5_finetune_vit.ipynb": NB04,
              "step6_reproduce_akula_cache_v2.ipynb": NB06, "step7_regularisation_and_fusion.ipynb": NB07,
              "step8_statistics_loco_final_test.ipynb": NB08,
-             "step9_features_combat_per_slice.ipynb": NB09, "step10_per_slice_vit_deep_combat.ipynb": NB10}
+             "step9_features_combat_per_slice.ipynb": NB09, "step10_per_slice_vit_deep_combat.ipynb": NB10,
+             "step11_radiomics2_vit_fusion.ipynb": NB11, "step12_medical_slice_transformer.ipynb": NB12,
+             "step13_ssl3d_subtype_stacking.ipynb": NB13,
+             "step14_residual_3d_cnn.ipynb": NB14, "step15_final_model_trust_report.ipynb": NB15,
+             "step16_foundation_model_benchmark.ipynb": NB16,
+             "step17_explainability_fairness_metrics.ipynb": NB17,
+             "step18_robustness_ood_uncertainty_policy.ipynb": NB18}
 
 
 def main():
