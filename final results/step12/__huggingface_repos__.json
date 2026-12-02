@@ -1,0 +1,1 @@
+{"repos": [{"repoId": "facebook/dinov2-base", "repoType": "model", "commitHash": "f9e44c814b77203eaa57a6bdbbd535f21ede1415", "filePaths": ["config.json", "model.safetensors"]}]}

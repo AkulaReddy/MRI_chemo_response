@@ -1,0 +1,110 @@
+\chapter{Implementation Details}
+\label{ch:impl}
+
+This chapter describes what was actually implemented and run. Where documents in the repository describe a design that was not executed, we say so (Table~\ref{tab:status}, Appendix~\ref{app:ledger}).
+
+\section{Software and hardware environment}
+\paragraph{Compute.} All training ran in Kaggle notebooks on a Tesla T4 GPU (notebooks were configured for two T4s but a single device was used). The notebook logs of steps 3 and 15 record PyTorch 2.11 with CUDA 12.8 or 13.0. Kaggle limits a session to 12 hours and a free account to roughly 30 GPU-hours per week; the original plan therefore distributed work over three accounts (decision D-021). Downloads and cache construction used no GPU. A local laptop (Windows~11, Intel i7-10510U, 15.8~GB RAM, an NVIDIA Quadro P520 with 4~GB) was used for code development, unit tests and small debugging runs; its GPU is 40--70 times slower than a T4 for ViT-B/16 and the 4~GB memory limits batch size (decision D-020). The Zenodo download speed to the laptop was about 13~KB/s, which is why the data were fetched from within Kaggle (about 1~MB/s per connection, 21 minutes for I-SPY1).
+
+\paragraph{Libraries.} PyTorch and torchvision \citep{paszke2019pytorch}; Hugging Face \texttt{transformers} \citep{wolf2020transformers} for the pretrained \texttt{facebook/vit-mae-base} and DINOv2 weights; scikit-learn \citep{pedregosa2011sklearn} for the logistic regressions, cross-validation, PCA and metrics; SciPy and statsmodels for resampling, connected components and likelihood-ratio tests; nibabel for NIfTI input; SimpleITK for N4 bias-field correction; pandas, NumPy, matplotlib and PyYAML. The glass-box learners of the step-15 design use InterpretML (EBM) and LightGBM; TabPFN is optional and needs a Hugging Face token. Dependencies are pinned loosely in \file{requirements.txt} (local) and \file{requirements-kaggle.txt} (extras for Kaggle).
+
+\section{Code organisation and pipeline design}
+\label{sec:impl:org}
+The repository is organised as in Listing~\ref{lst:tree}. The modules in \file{src/vitonly/} implement steps 4--18; the earlier \file{src/train.py} pipeline implements the first baselines (B0--B3, F1, F2) and is driven by YAML configurations. Every pipeline step is a notebook in \file{kaggle/vaib/} that (i)~finds the attached code dataset and checks that its version contains the needed module, stopping with an explanatory message otherwise; (ii)~locates the best available cache per cohort (raw, then v2, then v1); (iii)~runs the corresponding module as a command; and (iv)~writes tables, predictions and a \file{RESULTS_stepNN.md} report. Each notebook has a \texttt{DEBUG} switch that uses a few patients for a few minutes before the full run. The code is shipped to Kaggle as a zip dataset (the repository is private), rebuilt after every change.
+
+\begin{lstlisting}[caption={Repository layout (abridged).},label={lst:tree},float=t]
+MRI_chemo_response/
+  src/
+    data/        metadata loading (md5 check), cohort/split handling, clinical encoding, resampling,
+                 RGB slices, augmentation, patient-bag datasets
+    models/      ViT/DINOv2/ResNet encoders, slice pooling, F1/F2 fusion models
+    baselines/   clinical (B0, B1) and radiomics baselines
+    vitonly/     steps 4-18: norms, probe, finetune, features, combat, radiomics2, roi, rcv (nested CV),
+                 mst, ssl3d, resid3d, stacking, trust, explain17, robust18, imgprobe, fm_bench
+    train.py  evaluation.py  stats.py  losses.py  combat.py  radiomics.py
+  scripts/       download, build_cache(_v2), make_split, extract_radiomics
+  configs/       YAML training configurations (base, b3, f1, f2, vo_*)
+  data/          metadata table and frozen split (split_v1.csv + md5)
+  kaggle/vaib/   one notebook per pipeline step (0-18)
+  tests/         21 test modules, 89 test functions on synthetic data
+  results/       metrics and predictions of earlier runs; docs/ planning, data, methods, results
+\end{lstlisting}
+
+\section{Data loading and preprocessing implementation}
+\paragraph{Metadata and split.} The metadata reader verifies the md5 of the CSV, derives the cohort, the partition, the label availability and the box volume, and exposes a \texttt{patient\_table()} that refuses to return the test partition unless an explicit final-evaluation flag is set. The frozen split file and its md5 are checked by an automated test, so a silent change of the partition would fail the test suite. A leakage test asserts that no patient is in more than one partition and that self-supervised pretraining data never include test patients.
+
+\paragraph{Cache builder.} For each patient the builder loads the three phase volumes selected by the metadata indices, reads the mask or box, applies the rules for the in-plane offset and the slice range (Section~\ref{sec:data:quality}), computes the joint percentile window, converts to bytes explicitly, crops a window centred on the tumour box (shifted inward at the borders) and stores the tumour slices with two margin slices in a compressed \texttt{.npz} file together with a quality index (\texttt{cache\_index.csv}) that records the source of the slice range and the box, any phase fallback and the mask/box IoU. The second builder resamples on a physical grid (Section~\ref{sec:meth:prep}).
+
+\paragraph{Datasets.} A patient-bag dataset returns, per patient, up to $K$ slices as a tensor of shape $(K,3,224,224)$, with a random crop and the augmentations of Section~\ref{sec:meth:deep2d} for training, and the central crop for evaluation. In the later pipeline the bag is built from the raw cache with a normalisation and a crop chosen by name (\texttt{norms.py}). For 3D models a block of contiguous slices or a tumour-scale volume is produced. All encoders see exactly the same preprocessed patients; only the normalisation name differs between experiments.
+
+\section{Model implementation}
+\begin{itemize}
+  \item \textbf{2D encoders and pooling} (\file{src/models/}, \file{src/vitonly/backbones.py}): wrappers that return slice logits and embeddings, with gradient checkpointing, the choice of trainable top blocks, drop-path for DINOv2 and a choice of [CLS] or patch-token pooling.
+  \item \textbf{Fusion} (\file{src/models/fusion.py}): F1 and F2 with a pre-norm block that also returns its attention weights (used for attention tables), clinical tokens with missing embeddings, auxiliary heads.
+  \item \textbf{Cross-validated scorer} (\file{src/vitonly/rcv.py}): the nested repeated cross-validation of Algorithm~\ref{alg:rcv} for any block of features; ComBat is implemented in \file{src/vitonly/combat.py} (empirical Bayes with a fitted state that can be applied to unseen rows).
+  \item \textbf{Radiomics and kinetics} (\file{radiomics.py}, \file{radiomics2.py}, \file{kinetics.py}, \file{roi.py}): feature extraction and the cleaned tumour mask.
+  \item \textbf{Slice transformer} (\file{mst.py}) and \textbf{SimCLR} (\file{ssl3d.py}), \textbf{residual CNN} (\file{resid3d.py}), \textbf{stacking} (\file{stacking.py}), \textbf{glass-box ensemble} (\file{trust.py}), \textbf{audits} (\file{explain17.py}, \file{robust18.py}, \file{imgprobe.py}, \file{design.py}).
+\end{itemize}
+
+\section{Training configuration and hyperparameters}
+Table~\ref{tab:hparams} lists the configurations of the main model families, taken from the resolved YAML files and the module defaults. Seeds were 0, 1 and 2 for repeated runs.
+
+\begin{table}[t]
+\centering
+\caption{Main training configurations (from the YAML configuration files and the module defaults).}
+\label{tab:hparams}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+ & \textbf{ViT image-only (vo\_base)} & \textbf{Fusion (vo\_fusion)} & \textbf{SimCLR 3D} & \textbf{Residual 3D CNN}\\
+\midrule
+Backbone & MAE ViT-B/16 or DINOv2-B/14 & DINOv2-B/14 & 3D ResNet, $\sim$5\,M & SimCLR encoder (2 stages tuned)\\
+Input & 3 ch, 224 px, tumour crop (zoom 1.6) & same & 16$\times$96$\times$96, \texttt{sub} & 16$\times$96$\times$96\\
+Slices per patient & 8 train / 12 eval (mid 60\%) & same & -- & --\\
+Optimiser & AdamW, wd 0.05 & AdamW, wd 0.05 & AdamW, wd $10^{-4}$ & AdamW, wd 0.05\\
+Learning rates & head $10^{-3}$, backbone $10^{-5}$ & same & $10^{-3}$ (one-cycle) & enc.\ $10^{-4}$, head $10^{-3}$\\
+Schedule & 1 warm-up, layer decay 0.75 & same & one-cycle, 5\% warm-up & --\\
+Frozen epochs (LP-FT) & 2 & 2 & -- & --\\
+Epochs / patience & 20 / 6 & 20 / 6 & 100--300 / -- & 30 / 6\\
+Batch & 8 patients & 8 patients & 64 volumes & 32\\
+Loss & BCE & BCE & NT-Xent, $\tau=0.1$ & BCE + adversary 0.1, L2 on residual 0.01\\
+Dropout / reg. & 0.2 & 0.2 & -- & 0.3\\
+Precision & AMP, grad clip 1.0 & same & -- & --\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+The earliest baselines used \file{configs/base.yaml}: MAE ViT-B/16 with four trainable blocks, loss $0.5\,\mathrm{BCE}+0.5\,\mathrm{focal}$ ($\gamma=2$), auxiliary weight 0.2, 30 epochs with patience 8, head and backbone learning rates $10^{-3}$ and $3\cdot10^{-5}$, 8 random slices per patient for training and 16 evenly spaced slices for evaluation. The recorded compute was modest: fine-tuning runs took 0.15--0.45 GPU-hours each (steps 5, 7, 10), SimCLR pretraining 72 minutes for 150 epochs (step 13), 49 minutes for 100 epochs (step 14) and 71 minutes for 300 epochs on the smaller tumour-scale input (step 15).
+
+\section{Evaluation implementation}
+\file{src/stats.py} and \file{src/evaluation.py} implement the patient-level metrics (AUC, AUPRC, Brier, ECE, sensitivity and PPV at 90\% specificity), bootstrap confidence intervals, the paired bootstrap and the DeLong test, reliability tables and per-cohort and per-subtype summaries. Each notebook calls a shared comparison routine that scores the new models, the subtype lookup, B1 and the earlier F2 on the same validation patients and writes \texttt{comparison\_vs\_team.csv}. Predictions are stored per patient (out-of-fold and validation), so that every table of this report can be recomputed. For this report we recomputed the AUCs of the main models from the saved prediction files and found exact agreement with the logged values (Appendix~\ref{app:verify}).
+
+\section{Software tests}
+The test suite contains 89 test functions in 21 test modules, runnable on a CPU with synthetic caches. Examples: the frozen split's md5; no patient overlap between partitions; the RGB conversion returns \texttt{uint8} and correlates with the source image at $r>0.99$ (guarding against the dataset code's defect); augmenting a synthetic disc 40 times leaves it round (guarding against the shear defect); the box shift rule for 512-pixel scans; resampling shapes; the exactness of the linear map behind class-activation maps; ComBat batches always seen in training; and a smoke test of the training loop. Steps 11--18 were additionally executed end to end on synthetic caches in a simulated Kaggle folder before their real runs. The tests verify code paths, not scientific results.
+
+\section{Important debugging issues and their resolutions}
+\label{sec:impl:debug}
+Table~\ref{tab:debug} lists the defects that most affected results; the reasoning and lessons are in Chapter~\ref{ch:decisions}.
+
+\begin{table}[t]
+\centering
+\caption{Implementation and pipeline defects found, with cause, fix and the effect on results.}
+\label{tab:debug}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.3\linewidth}@{}}
+\toprule
+\textbf{Defect} & \textbf{Cause and fix} & \textbf{Effect}\\
+\midrule
+Dataset authors' inference code converts floats to RGB without byte conversion & \texttt{Image.fromarray} on float64 reinterprets raw bytes (Pillow $\leq10$): output correlates $-0.01$ with the true image; Pillow 12 raises an error. We never reuse this code; explicit byte cast with a test & Their shipped all-patient predictions are at chance (AUC 0.55--0.56 on train/test)\\
+Tumour boxes in original-scan pixels & Archive volumes are 256-pixel windows of larger scans; shift rule or mask box (d1.2) & First I-SPY1 build: 14 of 172 failed, one silent mislocation\\
+Flip augmentation sheared images & Affine matrix mixed a one-axis flip with rotation ($[[c f_x,-s],[s,c f_y]]$); now rotation $\times$ flip (d1.4) & Shear up to 1.73$\times$ at 15$^\circ$ in half the samples; runs before d1.4 (B3, F1, F2 of 9--11 October) are affected and were not repeated with the fixed code\\
+Results push failed after a full run & Shallow clone created no \texttt{origin/main}; explicit refspec and rebuild-on-reject (d1.3) & Results of one run recovered from the notebook output\\
+Raw dataset not found on Kaggle & Search by folder name; now searches by archive prefix (d1) & None\\
+ComBat covariates leaked subtype into ``radiomics only'' & HR/HER2 preserved as covariates carried subtype information into harmonised features; fixed to no covariates for image-only models & A false radiomics-only AUC of 0.709 (true 0.63)\\
+ComBat batch check below chance (0.032) & ComBat fitted on all rows before cross-validating; fitted inside each fold & Batch predictability reported correctly (0.379 to 0.111 balanced accuracy)\\
+Cache builder divided by zero for native slices & \texttt{--z-mm 0} unsupported; fixed (d1.10) & Only the unrun v3 cache\\
+\bottomrule
+\end{tabularx}
+\end{table}

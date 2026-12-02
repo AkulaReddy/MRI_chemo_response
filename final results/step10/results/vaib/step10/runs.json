@@ -1,0 +1,18 @@
+{
+ "ft_pre_ref": [
+  "vo_dinov2_dinov2_b_pre_ref_tumor_s0_1028-1520_nogit",
+  "vo_dinov2_dinov2_b_pre_ref_tumor_s1_1028-1532_nogit"
+ ],
+ "ft_slice_pre": [
+  "vo_dinov2_dinov2_b_slice_pre_tumor_s0_1028-1543_nogit",
+  "vo_dinov2_dinov2_b_slice_pre_tumor_s1_1028-1555_nogit"
+ ],
+ "ft_joint_wide": [
+  "vo_dinov2_dinov2_b_joint_wide_tumor_s0_1028-1606_nogit",
+  "vo_dinov2_dinov2_b_joint_wide_tumor_s1_1028-1618_nogit"
+ ],
+ "ft_slice_joint": [
+  "vo_dinov2_dinov2_b_slice_joint_tumor_s0_1028-1628_nogit",
+  "vo_dinov2_dinov2_b_slice_joint_tumor_s1_1028-1641_nogit"
+ ]
+}

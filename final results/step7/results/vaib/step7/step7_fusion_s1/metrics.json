@@ -1,0 +1,66 @@
+{
+  "run_id": "vo_fusion_dinov2_b_sub_tumor_s1_1019-2215_nogit",
+  "config": "vo_fusion",
+  "config_hash": "aec7b85592",
+  "seed": 1,
+  "git": "nogit",
+  "cohorts": [
+    "ispy1",
+    "ispy2",
+    "duke"
+  ],
+  "cache_formats": {
+    "ispy1": "v1 uint8 builder 1",
+    "ispy2": "v1 uint8 builder 1",
+    "duke": "v1 uint8 builder 1"
+  },
+  "norm": "sub",
+  "crop": "tumor",
+  "backbone": "dinov2_b",
+  "best_epoch": 0,
+  "epochs_run": 7,
+  "gpu_hours": 0.153,
+  "device": "Tesla T4",
+  "n_train": 1098,
+  "n_val": 177,
+  "val": {
+    "n": 177,
+    "n_pos": 53,
+    "auc": 0.6902008520998174,
+    "auprc": 0.4837338975769916,
+    "brier": 0.19623799746070233,
+    "ece": 0.05949362834631387,
+    "by_cohort": {
+      "duke": {
+        "n": 45,
+        "n_pos": 10,
+        "auc": 0.6771428571428572,
+        "auprc": 0.3989853038673365,
+        "brier": 0.1578811220968347,
+        "ece": 0.037312861283620186
+      },
+      "ispy1": {
+        "n": 33,
+        "n_pos": 11,
+        "auc": 0.6859504132231404,
+        "auprc": 0.6055818782493424,
+        "brier": 0.21111463901503758,
+        "ece": 0.09838628136750426
+      },
+      "ispy2": {
+        "n": 99,
+        "n_pos": 32,
+        "auc": 0.7014925373134329,
+        "auprc": 0.5338186534298509,
+        "brier": 0.20871406028980316,
+        "ece": 0.08672799260327309
+      }
+    },
+    "auc_ci": [
+      0.6040027190284428,
+      0.7720800542845772
+    ],
+    "auc_within": 0.6881952692264769,
+    "train_auc": 0.706166780933136
+  }
+}

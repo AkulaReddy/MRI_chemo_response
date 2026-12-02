@@ -1,0 +1,52 @@
+\section{Key decisions and challenges}
+\label{sec:dec}
+\cref{tab:timeline} gives the chronology of the project (dates from the logs, run identifiers and the git history), and \cref{tab:decisions} the decisions that most shaped the work, with the reasoning and the outcome as we now know it. The turning points were the failure of the first image-only model, the diagnosis of the input defects, the move from validation-based to cross-validation-based selection, and the realisation from steps 11--13 that the limit lies in the information content of the data rather than in the architecture.
+
+\begin{table}[t]
+\centering
+\caption{Chronology of the project (2026).}
+\label{tab:timeline}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Date} & \textbf{Event}\\
+\midrule
+8 Oct & Data availability verified; single plan; decisions logged; downloads inside Kaggle\\
+9--11 Oct & First caches and image-only ViT (0.530), fusion F1/F2 (0.678/0.690); clinical baselines and subtype lookup\\
+14--19 Oct & Input defects diagnosed (saturation, field of view, edge slices, shearing augmentation); second cache; sweeps; frozen probe\\
+26--28 Oct & Instructors' suggestions (ComBat, 2D/3D/temporal features, per-slice normalisation); steps 9 and 10\\
+4 Nov & Repeated nested CV; slice transformer; SimCLR 3D and stacking (steps 11--13)\\
+11--20 Nov & Kinetic-map encoder (step 15), residual 3D CNN (step 14), dataset-paper reproduction (step 16)\\
+1 Dec & Audit steps 17--18 (reduced scope); repository restructured for submission\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Key decisions, their reasoning and outcome.}
+\label{tab:decisions}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.25\linewidth}@{}}
+\toprule
+\textbf{Decision} & \textbf{Reasoning} & \textbf{Outcome}\\
+\midrule
+Pre-treatment problem only; paired pre/post-treatment modelling left as future work & Raw DICOM conversion, series selection and post-treatment localisation exceed the schedule; about 1\,020--1\,040 labelled pairs are public & Stage 2 documented, not attempted\\
+Freeze the Zenodo split; never read the test partition & The metadata versions disagree; 176 test patients (53 \pcr+) allow one look only & No final test evaluation exists\\
+Subtype lookup and clinical + size as the bar, not the published 0.85 & The 0.85 uses non-imaging inputs (MammaPrint, treatment arm) & Every paired test uses the lookup; the bar proved hard to beat\\
+Fix the input before changing the model & Loss at the constant-prediction level indicates an input problem; saturation, scale and edge slices were measured & Models then learned, but overfitted\\
+Rank by repeated nested CV, not by validation \auc & One validation \auc\ has CI $\pm0.08$; selecting on it inflates it & OOF \auc\ on 1\,098 patients is primary\\
+One tumour-region rule for all cohorts; no learned segmenter & A cohort-specific region leaks the cohort; time & Dice 0.49 against the masks; no localiser\\
+ComBat on protocol batches without outcome covariates & Protocol combinations are too fragmented per cohort; covariates leaked the subtype & Site signal removed, no gain\\
+Frozen DINOv2 + slice transformer; SimCLR on unlabelled volumes & Fine-tuned ViTs barely learned (best epoch 1--2); labels are scarce, unlabelled Duke images are free & Slice transformer: no gain; SimCLR: only positive effect\\
+Stacking instead of one large multimodal network & Each image model is trained once; one paired test per added input & Source of the $+0.016$ result\\
+Audit existing models instead of training a bigger one (steps 17--18) & Five architectures hit the same ceiling & Run in reduced scope (clinical model)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Challenges.} \emph{Data:} the demonstration archive contained only patients with a 256-pixel original matrix, so the box-offset problem (232 patients) appeared only in the full build; our first explanation (boxes were rescaled) was refuted against the masks (IoU 0.11--0.27) and the right one (a centred crop) was verified on 29 of 30 measured offsets. An early augmentation that sheared the images was found in an exploratory figure and was not corrected in the first runs. \emph{Statistics:} a 177-patient validation set cannot separate models closer than about 0.08--0.12 \auc, and the same notebook executed twice gave validation values 0.015 apart. \emph{Methodology:} a harmonisation covariate leaked the subtype, an auxiliary task meant as a regulariser hurt, and adding a 768-dimensional embedding to a nearly sufficient three-level predictor made it worse (validation \auc\ 0.55--0.59 versus 0.662); each was found by a controlled comparison, which argues for one change at a time against what it replaces. \emph{Infrastructure:} the slow local download, Kaggle quotas, and steps 17--18 running without the earlier outputs attached (the notebooks print this fallback, which is how we know).
+
+\paragraph{Planned or implemented but not run.} The tumour localiser, the Nishizawa baseline, the treatment-arm baseline and the check of the dataset's shipped weights were planned and not carried out. The glass-box ensemble with conformal analysis and the foundation-model benchmark exist as code tested on synthetic data only. Steps 2 and 6 have no saved output.
+
+\paragraph{Discrepancies between our documents and the outputs.} The repository README describes the step-15 output as the final calibrated model with validation \auc\ 0.71 ($p=0.047$); the saved outputs show that it is the kinetic-map encoder, that 0.71 is the first of two executions (the second gives 0.698), and that the calibrated glass-box ensemble was not run on real data. A notebook named ``foundation-model benchmark'' contains the dataset-paper reproduction. In every case we followed the saved outputs.

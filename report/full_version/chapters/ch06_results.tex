@@ -1,0 +1,11 @@
+\chapter{Experiments and Results}
+\label{ch:results}
+
+This chapter reports every experiment that produced saved outputs, in the chronological order in which the work progressed, including those that failed or were superseded. For each experiment we state the objective, setup, data, model and hyperparameters, metrics, quantitative results, qualitative observations, interpretation and conclusion. Experiments whose outputs are unavailable are named as such and are \emph{not} given numbers.
+
+\paragraph{Conventions.} ``Validation'' refers to the 177-patient validation partition (53 \pcr+; I-SPY1 33, I-SPY2 99, Duke 45), and ``\oof'' to out-of-fold predictions on the 1\,098 training patients (Algorithm~\ref{alg:rcv}). One \auc\ on the validation partition has a 95\% confidence interval of about $\pm0.08$; paired differences are reported as $b-a$ with a bootstrap interval. The held-out test partition (176 patients) was not used in any experiment. ``Subtype lookup'' is the three-row reference of Section~\ref{sec:intro:problem}. Unless stated, \auc\ values are patient-level. All $p$ values are uncorrected for multiplicity (Chapter~\ref{ch:discussion} discusses what this implies).
+
+\paragraph{Provenance of the numbers.} Numbers come from the saved outputs of each run (\texttt{metrics.json}, result tables, prediction files) in the project repository. For the main models of steps 13--16 we additionally recomputed the \auc\ from the saved patient-level predictions and found exact agreement with the logged values (Appendix~\ref{app:verify}); this recomputation is also the source of the receiver-operating, precision--recall, calibration and confusion-matrix figures of this chapter, which were drawn for this report from the saved predictions.
+
+\input{chapters/ch06a_early}
+\input{chapters/ch06b_late}

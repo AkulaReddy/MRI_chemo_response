@@ -1,0 +1,90 @@
+\begin{thebibliography}{15}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Braman et~al.(2017)]{braman2017peri}
+Nathaniel~M. Braman et~al.
+\newblock Intratumoral and peritumoral radiomics for the pretreatment prediction of pathological complete response to neoadjuvant chemotherapy based on breast {DCE-MRI}.
+\newblock \emph{Breast Cancer Research}, 19:\penalty0 57, 2017.
+\newblock \doi{10.1186/s13058-017-0846-1}.
+
+\bibitem[Chen et~al.(2020)Chen, Kornblith, Norouzi, and Hinton]{chen2020simclr}
+Ting Chen, Simon Kornblith, Mohammad Norouzi, and Geoffrey Hinton.
+\newblock A simple framework for contrastive learning of visual representations.
+\newblock In \emph{Proceedings of the 37th International Conference on Machine Learning (ICML)}, volume 119 of \emph{Proceedings of Machine Learning Research}, pages 1597--1607, 2020.
+
+\bibitem[Cortazar et~al.(2014)Cortazar, Zhang, Untch, et~al.]{cortazar2014pcr}
+Patricia Cortazar, Lijun Zhang, Michael Untch, et~al.
+\newblock Pathological complete response and long-term clinical benefit in breast cancer: the {CTNeoBC} pooled analysis.
+\newblock \emph{The Lancet}, 384\penalty0 (9938):\penalty0 164--172, 2014.
+\newblock \doi{10.1016/S0140-6736(13)62422-8}.
+
+\bibitem[DeLong et~al.(1988)DeLong, DeLong, and Clarke-Pearson]{delong1988auc}
+Elizabeth~R. DeLong, David~M. DeLong, and Daniel~L. Clarke-Pearson.
+\newblock Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach.
+\newblock \emph{Biometrics}, 44\penalty0 (3):\penalty0 837--845, 1988.
+
+\bibitem[Fridman et~al.(2025)]{fridman2025breastdcedl}
+Naomi Fridman et~al.
+\newblock {BreastDCEDL}: A comprehensive breast cancer {DCE-MRI} dataset and transformer implementation for treatment response prediction.
+\newblock arXiv preprint arXiv:2506.12190, 2025.
+
+\bibitem[Garrucho et~al.(2026)]{garrucho2026challenge}
+Lidia Garrucho et~al.
+\newblock The {MAMA-MIA} challenge: Advancing generalizability and fairness in breast {MRI} tumor segmentation and treatment response prediction.
+\newblock arXiv preprint arXiv:2603.01250, 2026.
+
+\bibitem[He et~al.(2022)He, Chen, Xie, Li, Doll{\'a}r, and Girshick]{he2022mae}
+Kaiming He, Xinlei Chen, Saining Xie, Yanghao Li, Piotr Doll{\'a}r, and Ross Girshick.
+\newblock Masked autoencoders are scalable vision learners.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 16000--16009, 2022.
+
+\bibitem[Houssami et~al.(2012)Houssami, Macaskill, von Minckwitz, Marinovich, and Mamounas]{houssami2012subtype}
+Nehmat Houssami, Petra Macaskill, Gunter von Minckwitz, M.~Luke Marinovich, and Eleftherios Mamounas.
+\newblock Meta-analysis of the association of breast cancer subtype and pathologic complete response to neoadjuvant chemotherapy.
+\newblock \emph{European Journal of Cancer}, 48\penalty0 (18):\penalty0 3342--3354, 2012.
+\newblock \doi{10.1016/j.ejca.2012.05.023}.
+
+\bibitem[Hylton et~al.(2012)Hylton, Blume, et~al.]{hylton2012mri}
+Nola~M. Hylton, Jeffrey~D. Blume, et~al.
+\newblock Locally advanced breast cancer: {MR} imaging for prediction of response to neoadjuvant chemotherapy---results from {ACRIN} 6657/{I-SPY} {TRIAL}.
+\newblock \emph{Radiology}, 263\penalty0 (3):\penalty0 663--672, 2012.
+
+\bibitem[Joo et~al.(2021)]{joo2021multimodal}
+Sunghoon Joo et~al.
+\newblock Multimodal deep learning models for the prediction of pathologic response to neoadjuvant chemotherapy in breast cancer.
+\newblock \emph{Scientific Reports}, 11:\penalty0 18800, 2021.
+\newblock \doi{10.1038/s41598-021-98408-8}.
+
+\bibitem[M{\"u}ller-Franzes et~al.(2025)]{mullerfranzes2025mst}
+Gustav M{\"u}ller-Franzes et~al.
+\newblock Medical slice transformer for improved diagnosis and explainability on 3{D} medical images with {DINOv2}.
+\newblock \emph{Scientific Reports}, 15:\penalty0 23979, 2025.
+\newblock \doi{10.1038/s41598-025-09041-8}.
+
+\bibitem[Nishizawa et~al.(2025)Nishizawa, Maldjian, Jiao, and Duong]{nishizawa2025attention}
+Taishi Nishizawa, Takouhie Maldjian, Zhicheng Jiao, and Tim~Q. Duong.
+\newblock Attention-based multimodal deep learning for interpretable and generalizable prediction of pathological complete response in breast cancer.
+\newblock \emph{Journal of Translational Medicine}, 2025.
+\newblock \doi{10.1186/s12967-025-06617-w}.
+
+\bibitem[Oquab et~al.(2024)]{oquab2024dinov2}
+Maxime Oquab et~al.
+\newblock {DINOv2}: learning robust visual features without supervision.
+\newblock \emph{Transactions on Machine Learning Research}, 2024.
+
+\bibitem[Orlhac et~al.(2022)]{orlhac2022combat}
+Fanny Orlhac et~al.
+\newblock A guide to {ComBat} harmonization of imaging biomarkers in multicenter studies.
+\newblock \emph{Journal of Nuclear Medicine}, 63\penalty0 (2):\penalty0 172--179, 2022.
+\newblock \doi{10.2967/jnumed.121.262464}.
+
+\bibitem[Saha et~al.(2021)]{saha2021duke}
+Ashirbani Saha et~al.
+\newblock Dynamic contrast-enhanced magnetic resonance images of breast cancer patients with tumor locations ({Duke-Breast-Cancer-MRI}).
+\newblock The Cancer Imaging Archive, doi:10.7937/TCIA.e3sv-re93, 2021.
+
+\end{thebibliography}

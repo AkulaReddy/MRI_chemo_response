@@ -1,0 +1,355 @@
+##### [cell 2]
+PERSON not set: results go to results/vaib/ (set PERSON = "A", "B" or "C" to change)
+no GITHUB_TOKEN secret attached to this notebook (fine if the mnj-code-vaib Dataset is attached): BackendError
+code: attached Dataset /kaggle/input/datasets/a15chvaibhav/mnj-code-vaib/MRI_chemo_response
+pip install statsmodels: ok
+torch 2.11.0+cu130 | GPU: Tesla T4
+
+##### [cell 3]
+reference predictions from the repo: {'B1': True, 'B0': True, 'B3_v2_Akula': True, 'B3_v1': True, 'F2_v1': True}
+
+##### [cell 4]
+[06:25:32 | 0.00 h elapsed, 11.00 h left] caches found: 3 cohorts
+  ispy1  v1 uint8 builder 1  /kaggle/input/datasets/akulareddy/mnj-cache-ispy1/cache_ispy1
+  ispy2  v1 uint8 builder 1  /kaggle/input/datasets/akulareddy/mnj-cache-ispy2/cache_ispy2
+  duke   v1 uint8 builder 1  /kaggle/input/datasets/avreddy0007/mnj-cache-duke/cache_duke
+
+##### [cell 6]
+[06:25:41 | 0.00 h elapsed, 11.00 h left] 0 output folders of earlier steps found:
+  NONE: attach the outputs of steps 11-15 (+ Add Input -> Your Work -> Notebooks). Without them only a model re-fitted here (clinical variables + the kinetic score) is analysed, and the 'all models' tables have 2-3 rows.
+[06:25:41 | 0.00 h elapsed, 11.00 h left] 1. starts (prints a [robust18 ...] line per step)
+
+/usr/bin/python3 -m src.vitonly.robust18 --out /kaggle/working/results/vaib/step18/robust --learners lr gbm --draws 5 --bag-oof 10 --bag-val 30 --repeats 2 --jobs 4 --image-n 400 --prefer v2 --cache-root /kaggle/input /kaggle/working
+[robust18 06:25:44 +0.0 min] step 1/7: model inputs | args {'inputs': [], 'out': '/kaggle/working/results/vaib/step18/robust', 'learners': ['lr', 'gbm'], 'draws': 5, 'bag_oof': 10, 'bag_val': 30, 'folds': 5, 'repeats': 2, 'jobs': 4, 'workers': 4, 'no_image': False, 'encoder': '', 'image_n': 400, 'cache_volumes': False, 'cohorts': ['ispy1', 'ispy2', 'duke'], 'cache_root': ['/kaggle/input', '/kaggle/working'], 'prefer': 'v2', 'limit': 0, 'cpu': False}
+[data] 1 of 1099 patients have no cache entry, dropped (first: ['Breast_MRI_577'])
+[robust18 06:28:04 +2.3 min]   design: 1275 patients (train 1098, val 177) | 13 inputs: 12 clinical / size + 1 image scores ['s13_kin16']
+[robust18 06:28:07 +2.4 min]   learners: ['lr', 'gbm']
+[robust18 06:28:07 +2.4 min] step 2/7: bagged, calibrated predictions (out-of-fold and val)
+[robust18 06:28:23 +2.7 min]   bagged OOF AUC 0.716 | val AUC 0.655 | policy thresholds 0.156 / 0.453
+[robust18 06:28:23 +2.7 min] step 3/7: robustness to noise and input errors
+[robust18 06:29:10 +3.4 min]   image analyses skipped: no encoder_ssl.pt found (attach the step-13 output)
+[robust18 06:29:10 +3.4 min] step 4/7: out-of-distribution behaviour (unseen site, domain shift)
+[robust18 06:29:13 +3.5 min] step 5/7: why is the model uncertain? (data vs model; cohort dependency)
+[robust18 06:29:26 +3.7 min] step 6/7: thresholds and the decision policy
+[robust18 06:29:38 +3.9 min] step 7/7: write the outputs and the report
+# Step 18: robustness, out-of-distribution behaviour, uncertainty and the decision policy (2026-12-01 06:29)
+
+Train 1098 (out-of-fold) / val 177. Bagged logistic regression + gradient boosting on clinical + size + image scores, Platt-calibrated. Policy thresholds (on OOF): rule-out 0.156, rule-in 0.453, balanced 0.288. Test split never read.
+
+## Verdicts (plain language)
+
+- Noise / input errors (OOF, every train patient perturbed once per fold): the most damaging single perturbation is 'HR / HER2 misclassified in 20%' (AUC 0.718 -> 0.653, -0.065; 11% of patients change class).
+- 9 of 14 single perturbations cost less than 0.01 AUC: the model is robust to those; the rest (see perturbation_tabular.csv) are where data quality matters.
+- A realistic mix of errors (size 28%, age 5 y, receptors misread in 5%, image score noise 0.5 SD) changes AUC -0.029 and flips 8% of the calls.
+- Unseen site 'duke': AUC 0.719; observed pCR 0.21 vs predicted 0.35; ECE 0.141 -> 0.087 after a quick local recalibration.
+- Unseen site 'ispy1': AUC 0.754; observed pCR 0.27 vs predicted 0.29; ECE 0.058 -> 0.072 after a quick local recalibration.
+- Unseen site 'ispy2': AUC 0.681; observed pCR 0.32 vs predicted 0.23; ECE 0.100 -> 0.078 after a quick local recalibration.
+- OOD detection for 'duke': the input-distance score separates the new site from the known ones with AUC 0.58 (0.5 = cannot tell).
+- OOD detection for 'ispy1': the input-distance score separates the new site from the known ones with AUC 0.54 (0.5 = cannot tell).
+- OOD detection for 'ispy2': the input-distance score separates the new site from the known ones with AUC 0.42 (0.5 = cannot tell).
+- Site shortcut risk: a classifier recognises cohort 'duke' from the model inputs (clinical, size, scores) with AUC 0.72.
+- Why uncertain? Of the total predictive uncertainty (0.786 bits) only 2.5% is model disagreement (epistemic); 97.5% is data-level (aleatoric): that part stays even for a perfectly known model, because the inputs do not contain the information. More training data can only shrink the epistemic part (see the learning curve).
+- Model vulnerability: AUC with 25% of the training data 0.685, with 100% 0.718 (+0.034); flat at the end: more data of this kind will not help.
+- Model-uncertain patients (data vulnerability): subtype = HR+/HER2- (-1.42 SD of uncertainty); age missing (+1.35 SD of uncertainty); cohort = ispy1 (vs duke) (+0.25 SD of uncertainty).
+- Cohort dependency: pooled AUC 0.731, between-cohort variance tau^2 = 0.0010, I^2 = 40%; the 95% prediction interval for a NEW site is 0.18-1.00 (very wide: only 3 cohorts).
+- Decision policy (val): unlikely pCR (low risk): 45 patients (25%), observed pCR 16% (95% CI 8%-29%).
+- Decision policy (val): uncertain: defer: 101 patients (57%), observed pCR 34% (95% CI 25%-43%).
+- Decision policy (val): likely pCR (high): 31 patients (18%), observed pCR 39% (95% CI 24%-56%).
+- How far to defer: answering only the 90% most certain patients raises OOF AUC to 0.716 (+0.000); a gain whose CI excludes 0 appears at no coverage tested (deferral does not demonstrably help).
+- Safe operating envelope: inside it AUC 0.710 (72% of patients); outside 0.641 (28%).
+- Safe-envelope rule used: distance <= 2.90 (train 95th percentile), age and image scores present, model SD <= 0.085 (train 75th percentile).
+
+### 1. Robustness to noise and input errors (tabular inputs; held-out patients perturbed, model not retrained)
+
+Each row perturbs the held-out patients' inputs and re-scores them. `class_flips_pct` = share of patients whose call changes.
+[robust18 06:29:39 +3.9 min] done -> /kaggle/working/results/vaib/step18/robust
+[06:29:43 | 0.07 h elapsed, 10.93 h left] finished in 4.0 min
+[06:29:43 | 0.07 h elapsed, 10.93 h left] 1. done
+
+##### [cell 8]
+
+=== Tabular perturbations: AUC change, paired CI, % calls flipped (OOF = ~1,100 patients) ===
+set         family                                                perturbation  auc_clean  auc_perturbed  auc_change  paired_ci_lo  paired_ci_hi  paired_p  class_flips_pct  rank_correlation_with_clean
+oof    input noise                                        age error sd 2 years      0.718          0.720       0.001         0.000         0.007     0.048            0.010                        0.996
+oof    input noise                                        age error sd 5 years      0.718          0.718      -0.000        -0.004         0.007     0.848            0.025                        0.987
+oof    input noise                                       age error sd 10 years      0.718          0.718      -0.001        -0.008         0.009     0.896            0.050                        0.967
+oof    input noise                         tumour-size error sd 0.1 (log; 11%)      0.718          0.714      -0.004        -0.008        -0.000     0.024            0.015                        0.994
+oof    input noise                        tumour-size error sd 0.25 (log; 28%)      0.718          0.707      -0.012        -0.016        -0.001     0.040            0.038                        0.982
+oof    input noise                         tumour-size error sd 0.5 (log; 65%)      0.718          0.704      -0.014        -0.025        -0.005     0.004            0.056                        0.964
+oof    score noise                                   image-score noise 0.25 SD      0.718          0.719       0.000        -0.001         0.001     0.516            0.003                        1.000
+oof    score noise                                    image-score noise 0.5 SD      0.718          0.718       0.000        -0.002         0.001     0.472            0.006                        0.999
+oof    score noise                                    image-score noise 1.0 SD      0.718          0.719       0.000        -0.002         0.003     0.768            0.008                        0.998
+oof   missing data                                        image scores missing      0.718          0.719       0.001        -0.001         0.003     0.392            0.007                        0.999
+oof receptor error                               HR / HER2 misclassified in 5%      0.718          0.706      -0.012        -0.031        -0.008     0.000            0.022                        0.938
+oof receptor error                              HR / HER2 misclassified in 10%      0.718          0.690      -0.028        -0.041        -0.002     0.020            0.057                        0.839
+oof receptor error                              HR / HER2 misclassified in 20%      0.718          0.653      -0.065        -0.079        -0.024     0.000            0.115                        0.670
+oof   missing data                              age / menopause / race missing      0.718          0.716      -0.002        -0.013         0.010     0.768            0.055                        0.944
+oof       combined realistic mix: size 28%, age 5y, receptors 5%, image 0.5 SD      0.718          0.689      -0.029        -0.050        -0.018     0.000            0.080                        0.884
+val    input noise                                        age error sd 2 years      0.654          0.654      -0.001        -0.013         0.002     0.248            0.008                        0.997
+val    input noise                                        age error sd 5 years      0.654          0.655       0.001        -0.009         0.017     0.440            0.023                        0.986
+val    input noise                                       age error sd 10 years      0.654          0.649      -0.005        -0.025         0.015     0.720            0.066                        0.968
+val    input noise                         tumour-size error sd 0.1 (log; 11%)      0.654          0.647      -0.008        -0.012         0.011     0.904            0.017                        0.993
+val    input noise                        tumour-size error sd 0.25 (log; 28%)      0.654          0.649      -0.006        -0.014         0.022     0.664            0.034                        0.977
+val    input noise                         tumour-size error sd 0.5 (log; 65%)      0.654          0.651      -0.003        -0.038         0.011     0.384            0.061                        0.959
+val    score noise                                   image-score noise 0.25 SD      0.654          0.654      -0.000        -0.004         0.005     0.832            0.006                        1.000
+val    score noise                                    image-score noise 0.5 SD      0.654          0.656       0.002        -0.004         0.008     0.564            0.008                        0.999
+val    score noise                                    image-score noise 1.0 SD      0.654          0.654      -0.000        -0.015         0.003     0.212            0.009                        0.995
+val   missing data                                        image scores missing      0.654          0.657       0.003        -0.004         0.011     0.424            0.006                        0.997
+val receptor error                               HR / HER2 misclassified in 5%      0.654          0.630      -0.025        -0.061         0.037     0.576            0.034                        0.894
+val receptor error                              HR / HER2 misclassified in 10%      0.654          0.626      -0.028        -0.096         0.046     0.436            0.053                        0.851
+val receptor error                              HR / HER2 misclassified in 20%      0.654          0.612      -0.043        -0.083         0.051     0.600            0.101                        0.742
+val   missing data                              age / menopause / race missing      0.654          0.655       0.000        -0.027         0.029     0.992            0.017                        0.948
+val       combined realistic mix: size 28%, age 5y, receptors 5%, image 0.5 SD      0.654          0.606      -0.048        -0.095        -0.013     0.004            0.092                        0.866
+
+##### [cell 8]
+
+=== Image perturbations (frozen 3D encoder + probe): (empty: this analysis was skipped, e.g. no caches / encoder attached)
+
+##### [cell 10]
+
+=== Leave-one-cohort-out (+ local recalibration) ===
+held_out   n  pCR+   auc  observed  predicted  cal_intercept  cal_slope  brier   ece  ece_after_local_recalibration  brier_after_local_recalibration
+    duke 255    53 0.719     0.208      0.348         -0.817      0.900  0.173 0.141                          0.087                            0.155
+   ispy1 137    37 0.754     0.270      0.294         -0.133      1.318  0.166 0.058                          0.072                            0.165
+   ispy2 883   284 0.681     0.322      0.225          0.539      0.903  0.209 0.100                          0.078                            0.203
+
+=== Can a distance score tell the new site apart? (AUC; 0.5 = no) ===
+held_out  n_in_distribution  n_ood  auc_detect_ood  median_distance_in  median_distance_ood
+    duke                176    255           0.579               1.771                1.936
+   ispy1                193    137           0.545               1.617                1.690
+   ispy2                 70    883           0.424               1.659                1.436
+
+=== Does distance from the training data predict errors? ===
+held_out  spearman_distance_vs_error  auc_near_half  auc_far_half  brier_near_half  brier_far_half
+    duke                       0.098          0.718         0.738            0.169           0.177
+   ispy1                      -0.009          0.701         0.816            0.170           0.162
+   ispy2                      -0.091          0.663         0.695            0.227           0.192
+
+=== How recognisable is each cohort? (site-shortcut risk) ===
+                             features cohort   n  auc_cohort_vs_rest
+model inputs (clinical, size, scores)   duke 255               0.723
+model inputs (clinical, size, scores)  ispy1 137               0.549
+model inputs (clinical, size, scores)  ispy2 883               0.621
+
+##### [cell 12]
+
+=== Aleatoric (data) vs epistemic (model) uncertainty, bits ===
+set  grouping         group    n  total_bits  aleatoric_bits  epistemic_bits  member_sd
+oof    cohort          duke  210       0.778           0.758           0.020      0.068
+oof    cohort         ispy1  104       0.746           0.718           0.028      0.077
+oof    cohort         ispy2  784       0.793           0.775           0.019      0.067
+oof   subtype         HER2+  287       0.918           0.891           0.027      0.087
+oof   subtype     HR+/HER2-  454       0.587           0.575           0.013      0.045
+oof   subtype            TN  354       0.934           0.911           0.023      0.082
+oof       age           <50  584       0.808           0.788           0.021      0.070
+oof       age          >=50  511       0.761           0.742           0.019      0.066
+oof menopause          post  393       0.766           0.747           0.019      0.066
+oof menopause           pre  571       0.814           0.795           0.019      0.068
+oof menopause       unknown  134       0.723           0.698           0.026      0.073
+oof      race         black  179       0.742           0.720           0.022      0.068
+oof      race other/unknown   84       0.820           0.798           0.022      0.075
+oof      race         white  835       0.792           0.773           0.019      0.067
+oof       ALL           all 1098       0.786           0.766           0.020      0.068
+val    cohort          duke   45       0.824           0.805           0.018      0.068
+val    cohort         ispy1   33       0.745           0.725           0.019      0.066
+val    cohort         ispy2   99       0.808           0.791           0.017      0.065
+val   subtype         HER2+   49       0.911           0.889           0.022      0.081
+val   subtype     HR+/HER2-   65       0.585           0.574           0.011      0.042
+val   subtype            TN   63       0.937           0.915           0.022      0.080
+val       age           <50   93       0.840           0.822           0.018      0.069
+val       age          >=50   84       0.756           0.739           0.017      0.063
+val menopause          post   62       0.795           0.777           0.018      0.066
+val menopause           pre   77       0.826           0.809           0.017      0.066
+val menopause       unknown   38       0.757           0.738           0.019      0.067
+val      race         black   23       0.839           0.818           0.021      0.075
+val      race other/unknown   14       0.830           0.811           0.019      0.071
+val      race         white  140       0.791           0.774           0.017      0.064
+val       ALL           all  177       0.800           0.782           0.018      0.066
+
+=== Which patients are model-uncertain? ===
+                           patient_property  effect_on_model_SD_in_SDs  ci_lo  ci_hi     p
+            tumour size (log volume), +1 SD                     -0.107 -0.151 -0.062 0.000
+unusual input pattern (OOD distance), +1 SD                      0.190  0.147  0.233 0.000
+                                age missing                      1.347  0.523  2.170 0.001
+                               race missing                      0.221  0.059  0.383 0.008
+                   cohort = ispy1 (vs duke)                      0.249  0.076  0.423 0.005
+                   cohort = ispy2 (vs duke)                     -0.069 -0.184  0.045 0.237
+                        subtype = HR+/HER2-                     -1.416 -1.522 -1.311 0.000
+                               subtype = TN                     -0.144 -0.256 -0.033 0.011
+                          subtype = unknown                     -0.662 -1.483  0.159 0.114
+
+=== Does more training data help? (model vulnerability) ===
+ training_fraction  n_train_per_fold  auc_mean  auc_sd_over_subsamples
+              0.25               220     0.685                   0.013
+              0.50               439     0.710                   0.006
+              0.75               658     0.709                   0.003
+              1.00               878     0.718                     NaN
+
+=== Does uncertainty flag errors? ===
+set               uncertainty_quintile(0=lowest)    n  error_rate  mean_epistemic_bits
+oof                                            0  220       0.214                0.007
+oof                                            1  219       0.260                0.012
+oof                                            2  220       0.364                0.016
+oof                                            3  219       0.406                0.022
+oof                                            4  220       0.450                0.042
+oof AUROC of uncertainty for predicting an error 1098       0.616                  NaN
+val                                            0   36       0.278                0.007
+val                                            1   35       0.229                0.011
+val                                            2   35       0.486                0.016
+val                                            3   35       0.486                0.022
+val                                            4   36       0.444                0.033
+val AUROC of uncertainty for predicting an error  177       0.593                  NaN
+
+=== AUC per cohort and random-effects heterogeneity ===
+set                  cohort    n  pCR+   auc  se_hanley_mcneil  ci_lo  ci_hi  tau2  I2_pct     Q  prediction_interval_new_site_lo  prediction_interval_new_site_hi
+oof                    duke  210  43.0 0.725             0.047  0.633  0.812   NaN     NaN   NaN                              NaN                              NaN
+oof                   ispy1  104  26.0 0.811             0.055  0.726  0.887   NaN     NaN   NaN                              NaN                              NaN
+oof                   ispy2  784 252.0 0.704             0.021  0.669  0.739   NaN     NaN   NaN                              NaN                              NaN
+oof POOLED (random effects) 1098   NaN 0.731             0.028  0.675  0.787 0.001   39.79 3.322                            0.185                              1.0
+val                    duke   45  10.0 0.689             0.102  0.491  0.861   NaN     NaN   NaN                              NaN                              NaN
+val                   ispy1   33  11.0 0.669             0.104  0.443  0.880   NaN     NaN   NaN                              NaN                              NaN
+val                   ispy2   99  32.0 0.659             0.061  0.544  0.768   NaN     NaN   NaN                              NaN                              NaN
+val POOLED (random effects)  177   NaN 0.667             0.047  0.576  0.759 0.000    0.00 0.062                            0.075                              1.0
+
+##### [cell 14]
+
+=== Operating characteristics across thresholds ===
+set  threshold  sensitivity  specificity   PPV   NPV  flagged_pct  net_benefit  net_benefit_treat_all
+oof       0.10        0.975        0.090 0.307 0.897        0.929        0.214                  0.214
+oof       0.15        0.910        0.295 0.348 0.888        0.765        0.178                  0.167
+oof       0.20        0.816        0.458 0.384 0.858        0.622        0.143                  0.115
+oof       0.25        0.769        0.555 0.417 0.853        0.540        0.120                  0.056
+oof       0.30        0.701        0.647 0.451 0.840        0.454        0.098                 -0.011
+oof       0.35        0.598        0.721 0.469 0.813        0.372        0.068                 -0.089
+oof       0.40        0.458        0.820 0.512 0.785        0.261        0.049                 -0.179
+oof       0.45        0.305        0.896 0.547 0.757        0.163        0.029                 -0.287
+oof       0.50        0.202        0.945 0.602 0.741        0.098        0.020                 -0.415
+oof       0.55        0.156        0.960 0.617 0.734        0.074        0.011                 -0.573
+oof       0.60        0.087        0.978 0.622 0.722        0.041        0.002                 -0.769
+val       0.10        0.925        0.040 0.292 0.556        0.949        0.202                  0.222
+val       0.15        0.868        0.282 0.341 0.833        0.763        0.171                  0.176
+val       0.20        0.830        0.435 0.386 0.857        0.644        0.150                  0.124
+val       0.25        0.736        0.492 0.382 0.813        0.576        0.102                  0.066
+val       0.30        0.736        0.573 0.424 0.835        0.520        0.092                 -0.001
+val       0.35        0.566        0.669 0.423 0.783        0.401        0.045                 -0.078
+val       0.40        0.358        0.790 0.422 0.742        0.254        0.009                 -0.168
+val       0.45        0.245        0.847 0.406 0.724        0.181       -0.014                 -0.274
+val       0.50        0.189        0.887 0.417 0.719        0.136       -0.023                 -0.401
+val       0.55        0.189        0.952 0.625 0.733        0.090        0.015                 -0.557
+val       0.60        0.113        0.976 0.667 0.720        0.051        0.008                 -0.751
+
+=== Cost-weighted thresholds (missed responder costs r x a false alarm) ===
+ cost_FN_over_cost_FP  threshold  oof_sensitivity  oof_specificity  oof_PPV  oof_flagged_pct  oof_mean_cost_per_patient  oof_mean_cost_if_flag_nobody  oof_mean_cost_if_flag_everybody  val_sensitivity  val_specificity  val_PPV  val_flagged_pct  val_mean_cost_per_patient  val_mean_cost_if_flag_nobody  val_mean_cost_if_flag_everybody
+                 0.25      0.800            0.003            1.000    1.000            0.001                      0.073                         0.073                            0.708            0.000            1.000      NaN            0.000                      0.075                         0.075                            0.701
+                 0.50      0.667            0.028            0.988    0.500            0.016                      0.150                         0.146                            0.708            0.057            0.984    0.600            0.028                      0.153                         0.150                            0.701
+                 1.00      0.500            0.202            0.945    0.602            0.098                      0.272                         0.292                            0.708            0.189            0.887    0.417            0.136                      0.322                         0.299                            0.701
+                 2.00      0.333            0.632            0.691    0.458            0.403                      0.434                         0.585                            0.708            0.660            0.629    0.432            0.458                      0.463                         0.599                            0.701
+                 4.00      0.200            0.816            0.458    0.384            0.622                      0.598                         1.169                            0.708            0.830            0.435    0.386            0.644                      0.599                         1.198                            0.701
+
+=== Three-zone policy: observed pCR rate per zone ===
+set scope                    zone   n  share_of_patients  observed_pCR_rate  ci_lo  ci_hi
+oof   all unlikely pCR (low risk) 283              0.258              0.110  0.078  0.151
+oof   all        uncertain: defer 641              0.584              0.300  0.265  0.336
+oof   all       likely pCR (high) 174              0.158              0.563  0.489  0.635
+oof  duke unlikely pCR (low risk)  53              0.252              0.075  0.030  0.179
+oof  duke        uncertain: defer 123              0.586              0.203  0.142  0.283
+oof  duke       likely pCR (high)  34              0.162              0.412  0.264  0.578
+oof ispy1 unlikely pCR (low risk)  36              0.346              0.028  0.005  0.142
+oof ispy1        uncertain: defer  51              0.490              0.314  0.203  0.450
+oof ispy1       likely pCR (high)  17              0.163              0.529  0.310  0.738
+oof ispy2 unlikely pCR (low risk) 194              0.247              0.134  0.093  0.189
+oof ispy2        uncertain: defer 467              0.596              0.323  0.283  0.367
+oof ispy2       likely pCR (high) 123              0.157              0.610  0.521  0.691
+val   all unlikely pCR (low risk)  45              0.254              0.156  0.077  0.288
+val   all        uncertain: defer 101              0.571              0.337  0.252  0.433
+val   all       likely pCR (high)  31              0.175              0.387  0.237  0.562
+val  duke unlikely pCR (low risk)  11              0.244              0.091  0.016  0.377
+val  duke        uncertain: defer  22              0.489              0.227  0.101  0.434
+val  duke       likely pCR (high)  12              0.267              0.333  0.138  0.609
+val ispy1 unlikely pCR (low risk)  11              0.333              0.182  0.051  0.477
+val ispy1        uncertain: defer  19              0.576              0.368  0.191  0.590
+val ispy1       likely pCR (high)   3              0.091              0.667  0.208  0.939
+val ispy2 unlikely pCR (low risk)  23              0.232              0.174  0.070  0.371
+val ispy2        uncertain: defer  60              0.606              0.367  0.256  0.493
+val ispy2       likely pCR (high)  16              0.162              0.375  0.185  0.614
+
+=== How far to defer: performance when answering only the most certain patients ===
+set  coverage_answered  deferred_pct  n_answered   auc  auc_gain_vs_everyone  gain_ci_lo  gain_ci_hi  balanced_accuracy  sensitivity  specificity   PPV   NPV
+oof                1.0           0.0        1098 0.716                 0.000       0.000       0.000              0.686        0.745        0.627 0.452 0.856
+oof                0.9           0.1         988 0.716                 0.000      -0.010       0.012              0.689        0.719        0.658 0.447 0.859
+oof                0.8           0.2         878 0.712                -0.004      -0.025       0.014              0.685        0.677        0.693 0.433 0.861
+oof                0.7           0.3         769 0.709                -0.007      -0.031       0.016              0.681        0.635        0.726 0.436 0.857
+oof                0.6           0.4         659 0.698                -0.018      -0.052       0.013              0.671        0.581        0.761 0.413 0.863
+oof                0.5           0.5         549 0.687                -0.029      -0.077       0.012              0.660        0.518        0.802 0.396 0.869
+oof                0.4           0.6         439 0.665                -0.051      -0.115       0.000              0.627        0.412        0.841 0.367 0.865
+val                1.0           0.0         177 0.655                 0.000       0.000       0.000              0.650        0.736        0.565 0.419 0.833
+val                0.9           0.1         159 0.644                -0.011      -0.044       0.016              0.635        0.696        0.575 0.400 0.823
+val                0.8           0.2         142 0.658                 0.003      -0.031       0.051              0.643        0.667        0.620 0.424 0.816
+val                0.7           0.3         124 0.665                 0.011      -0.045       0.073              0.629        0.611        0.648 0.415 0.803
+val                0.6           0.4         106 0.681                 0.026      -0.059       0.088              0.648        0.594        0.703 0.463 0.800
+val                0.5           0.5          88 0.631                -0.024      -0.135       0.098              0.604        0.458        0.750 0.407 0.787
+val                0.4           0.6          71 0.639                -0.016      -0.195       0.100              0.672        0.500        0.843 0.556 0.811
+
+=== Inside vs outside the safe operating envelope ===
+set scope                   region   n  share   auc  brier  observed_rate  mean_predicted  sensitivity  specificity   PPV   NPV
+oof   all inside the safe envelope 788  0.718 0.710  0.164          0.242           0.252        0.634        0.735 0.434 0.862
+oof   all     outside the envelope 310  0.282 0.641  0.229          0.419           0.393        0.908        0.267 0.472 0.800
+oof  duke inside the safe envelope 146  0.695 0.724  0.131          0.158           0.251        0.609        0.764 0.326 0.913
+oof  duke     outside the envelope  64  0.305 0.627  0.212          0.312           0.377        0.900        0.295 0.367 0.867
+oof ispy1 inside the safe envelope  59  0.567 0.775  0.102          0.119           0.182        0.429        0.865 0.300 0.918
+oof ispy1     outside the envelope  45  0.433 0.711  0.212          0.422           0.383        1.000        0.308 0.514 1.000
+oof ispy2 inside the safe envelope 583  0.744 0.700  0.179          0.276           0.260        0.646        0.711 0.460 0.840
+oof ispy2     outside the envelope 201  0.256 0.629  0.238          0.453           0.400        0.890        0.245 0.494 0.730
+val   all inside the safe envelope 128  0.723 0.669  0.188          0.289           0.272        0.622        0.659 0.426 0.811
+val   all     outside the envelope  49  0.277 0.589  0.221          0.327           0.396        1.000        0.303 0.410 1.000
+val  duke inside the safe envelope  31  0.689 0.786  0.167          0.323           0.307        0.800        0.667 0.533 0.875
+val  duke     outside the envelope  14  0.311   NaN  0.191          0.000           0.412          NaN        0.286 0.000 1.000
+val ispy1 inside the safe envelope  23  0.697 0.529  0.196          0.261           0.198        0.333        0.824 0.400 0.778
+val ispy1     outside the envelope  10  0.303 0.840  0.221          0.500           0.378        1.000        0.600 0.714 1.000
+val ispy2 inside the safe envelope  74  0.747 0.647  0.195          0.284           0.280        0.619        0.604 0.382 0.800
+val ispy2     outside the envelope  25  0.253 0.584  0.237          0.440           0.394        1.000        0.214 0.500 1.000
+
+##### [cell 16]
+# Step 18: robustness, out-of-distribution behaviour, uncertainty and the decision policy (2026-12-01 06:29)
+
+Train 1098 (out-of-fold) / val 177. Bagged logistic regression + gradient boosting on clinical + size + image scores, Platt-calibrated. Policy thresholds (on OOF): rule-out 0.156, rule-in 0.453, balanced 0.288. Test split never read.
+
+## Verdicts (plain language)
+
+- Noise / input errors (OOF, every train patient perturbed once per fold): the most damaging single perturbation is 'HR / HER2 misclassified in 20%' (AUC 0.718 -> 0.653, -0.065; 11% of patients change class).
+- 9 of 14 single perturbations cost less than 0.01 AUC: the model is robust to those; the rest (see perturbation_tabular.csv) are where data quality matters.
+- A realistic mix of errors (size 28%, age 5 y, receptors misread in 5%, image score noise 0.5 SD) changes AUC -0.029 and flips 8% of the calls.
+- Unseen site 'duke': AUC 0.719; observed pCR 0.21 vs predicted 0.35; ECE 0.141 -> 0.087 after a quick local recalibration.
+- Unseen site 'ispy1': AUC 0.754; observed pCR 0.27 vs predicted 0.29; ECE 0.058 -> 0.072 after a quick local recalibration.
+- Unseen site 'ispy2': AUC 0.681; observed pCR 0.32 vs predicted 0.23; ECE 0.100 -> 0.078 after a quick local recalibration.
+- OOD detection for 'duke': the input-distance score separates the new site from the known ones with AUC 0.58 (0.5 = cannot tell).
+- OOD detection for 'ispy1': the input-distance score separates the new site from the known ones with AUC 0.54 (0.5 = cannot tell).
+- OOD detection for 'ispy2': the input-distance score separates the new site from the known ones with AUC 0.42 (0.5 = cannot tell).
+- Site shortcut risk: a classifier recognises cohort 'duke' from the model inputs (clinical, size, scores) with AUC 0.72.
+- Why uncertain? Of the total predictive uncertainty (0.786 bits) only 2.5% is model disagreement (epistemic); 97.5% is data-level (aleatoric): that part stays even for a perfectly known model, because the inputs do not contain the information. More training data can only shrink the epistemic part (see the learning curve).
+- Model vulnerability: AUC with 25% of the training data 0.685, with 100% 0.718 (+0.034); flat at the end: more data of this kind will not help.
+- Model-uncertain patients (data vulnerability): subtype = HR+/HER2- (-1.42 SD of uncertainty); age missing (+1.35 SD of uncertainty); cohort = ispy1 (vs duke) (+0.25 SD of uncertainty).
+- Cohort dependency: pooled AUC 0.731, between-cohort variance tau^2 = 0.0010, I^2 = 40%; the 95% prediction interval for a NEW site is 0.18-1.00 (very wide: only 3 cohorts).
+- Decision policy (val): unlikely pCR (low risk): 45 patients (25%), observed pCR 16% (95% CI 8%-29%).
+- Decision policy (val): uncertain: defer: 101 patients (57%), observed pCR 34% (95% CI 25%-43%).
+- Decision policy (val): likely pCR (high): 31 patients (18%), observed pCR 39% (95% CI 24%-56%).
+- How far to defer: answering only the 90% most certain patients raises OOF AUC to 0.716 (+0.000); a gain whose CI excludes 0 appears at no coverage tested (deferral does not demonstrably help).
+- Safe operating envelope: inside it AUC 0.710 (72% of patients); outside 0.641 (28%).
+- Safe-envelope rule used: distance <= 2.90 (train 95th percentile), age and image scores present, model SD <= 0.085 (train 75th percentile).
+
+### 1. Robustness to noise and input errors (tabular inputs; held-out patients perturbed, model not retrained)
+
+Each row perturbs the held-out patients' inputs and re-scores them. `class_flips_pct` = share of patients whose call changes.
+
+| set | family | perturbation | auc_clean | auc_perturbed | auc_change | auc_change_sd_over_draws | paired_ci_lo | paired_ci_hi | paired_p | mean_abs_change_in_probability | class_flips_pct | rank_correlation_with_clean |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| oof | input noise | age error sd 2 years | 0.718 | 0.720 | 0.001 | 0.002 | 0.000 | 0.007 | 0.048 | 0.006 | 0.010 | 0.996 |
+| oof | input noise | age error sd 5 years | 0.718 | 0.718 | -0.000 | 0.003 | -0.004 | 0.007 | 0.848 | 0.014 | 0.025 | 0.987 |
+| oof | input noise | age error sd 10 years | 0.718 | 0.718 | -0.001 | 0.006 | -0.008 | 0.009 | 0.896 | 0.025 | 0.050 | 0.967 |
+| oof | input noise | tumour-size error sd 0.1 (log; 11%) | 0.718 | 0.714 | -0.004 | 0.001 | -0.008 | -0.000 | 0.024 | 0.008 | 0.015 | 0.994 |
+| oof | input noise | tumour-size error sd 0.25 (log; 28%) | 0.718 | 0.707 | -0.012 | 0.004 | -0.016 | -0.001 | 0.040 | 0.017 | 0.038 | 0.982 |
+| oof | input noise | tumour-size error sd 0.5 (log; 65%) | 0.718 | 0.704 | -0.014 | 0.003 | -0.025 | -0.005 | 0.004 | 0.025 | 0.056 | 0.964 |
+| oof | score noise | image-score noise 0.25 SD | 0.718 | 0.719 | 0.000 | 0.001 | -0.001 | 0.001 | 0.516 | 0.002 | 0.003 | 1.000 |
+| oof | score noise | image-score noise 0.5 SD | 0.718 | 0.718 | 0.000 | 0.000 | -0.002 | 0.001 | 0.472 | 0.003 | 0.006 | 0.999 |
+| oof | score noise | image-score noise 1.0 SD | 0.718 | 0.719 | 0.000 | 0.001 |
+[06:29:43 | 0.07 h elapsed, 10.93 h left] wrote /kaggle/working/results/vaib/step18/RESULTS_step18.md (the full report; the first lines are the plain-language verdicts)

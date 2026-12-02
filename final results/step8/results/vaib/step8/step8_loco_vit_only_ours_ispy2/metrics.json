@@ -1,0 +1,56 @@
+{
+  "run_id": "vo_base_dinov2_b_sub_tumor_s0_1019-1937_nogit",
+  "config": "vo_base",
+  "config_hash": "361394f8de",
+  "seed": 0,
+  "git": "nogit",
+  "cohorts": [
+    "ispy1",
+    "duke"
+  ],
+  "cache_formats": {
+    "ispy1": "v1 uint8 builder 1",
+    "duke": "v1 uint8 builder 1"
+  },
+  "norm": "sub",
+  "crop": "tumor",
+  "backbone": "dinov2_b",
+  "best_epoch": 9,
+  "epochs_run": 16,
+  "gpu_hours": 0.118,
+  "device": "Tesla T4",
+  "n_train": 314,
+  "n_val": 78,
+  "val": {
+    "n": 78,
+    "n_pos": 21,
+    "auc": 0.5906432748538012,
+    "auprc": 0.34071915356611604,
+    "brier": 0.25648489160475907,
+    "ece": 0.19822054699911043,
+    "by_cohort": {
+      "duke": {
+        "n": 45,
+        "n_pos": 10,
+        "auc": 0.47714285714285715,
+        "auprc": 0.2531218882537341,
+        "brier": 0.24404405170769428,
+        "ece": 0.18779556278863718
+      },
+      "ispy1": {
+        "n": 33,
+        "n_pos": 11,
+        "auc": 0.640495867768595,
+        "auprc": 0.4203450404319388,
+        "brier": 0.27344967328257475,
+        "ece": 0.2768512166133433
+      }
+    },
+    "auc_ci": [
+      0.435639245014245,
+      0.7398290598290597
+    ],
+    "auc_within": 0.558819362455726,
+    "train_auc": 0.9517302573203195
+  }
+}

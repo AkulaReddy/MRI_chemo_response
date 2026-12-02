@@ -1,0 +1,420 @@
+##### [cell 2]
+PERSON not set: results go to results/vaib/ (set PERSON = "A", "B" or "C" to change)
+no GITHUB_TOKEN secret attached to this notebook (fine if the mnj-code-vaib Dataset is attached): BackendError
+code: attached Dataset /kaggle/input/datasets/a15chvaibhav/mnj-code-vaib/MRI_chemo_response
+pip install statsmodels: ok
+torch 2.11.0+cu130 | GPU: Tesla T4
+
+##### [cell 3]
+reference predictions from the repo: {'B1': True, 'B0': True, 'B3_v2_Akula': True, 'B3_v1': True, 'F2_v1': True}
+
+##### [cell 4]
+[06:24:24 | 0.00 h elapsed, 11.00 h left] caches found: 3 cohorts
+  ispy1  v1 uint8 builder 1  /kaggle/input/datasets/akulareddy/mnj-cache-ispy1/cache_ispy1
+  ispy2  v1 uint8 builder 1  /kaggle/input/datasets/akulareddy/mnj-cache-ispy2/cache_ispy2
+  duke   v1 uint8 builder 1  /kaggle/input/datasets/avreddy0007/mnj-cache-duke/cache_duke
+
+##### [cell 6]
+[06:24:39 | 0.00 h elapsed, 11.00 h left] 0 output folders of earlier steps found:
+  NONE: attach the outputs of steps 11-15 (+ Add Input -> Your Work -> Notebooks). Without them only a model re-fitted here (clinical variables + the kinetic score) is analysed, and the 'all models' tables have 2-3 rows.
+[06:24:39 | 0.00 h elapsed, 11.00 h left] 1. the audit starts (prints a [explain17 ...] line per step)
+
+/usr/bin/python3 -m src.vitonly.explain17 --out /kaggle/working/results/vaib/step17/explain --zoo-top 3 --learners lr gbm --repeats 2 --jobs 4 --prefer v2 --cache-root /kaggle/input /kaggle/working --occlusion-n 60
+[explain17 06:24:42 +0.0 min] step 1/6: the model inputs and every model's predictions | args {'inputs': [], 'out': '/kaggle/working/results/vaib/step17/explain', 'zoo_top': 3, 'learners': ['lr', 'gbm'], 'repeats': 2, 'folds': 5, 'jobs': 4, 'workers': 4, 'no_image': False, 'encoder': '', 'occlusion_n': 60, 'cache_volumes': False, 'cohorts': ['ispy1', 'ispy2', 'duke'], 'cache_root': ['/kaggle/input', '/kaggle/working'], 'prefer': 'v2', 'limit': 0, 'cpu': False}
+[data] 1 of 1099 patients have no cache entry, dropped (first: ['Breast_MRI_577'])
+[explain17 06:27:06 +2.4 min]   design: 1275 patients (train 1098, val 177) | 13 inputs: 12 clinical / size + 1 image scores ['s13_kin16']
+[explain17 06:27:06 +2.4 min]   0 predictions files -> 0 models in the zoo
+[explain17 06:27:12 +2.5 min]   no step-15 predictions attached: a calibrated lr+gbm ensemble was fitted here as the final model
+[explain17 06:27:15 +2.6 min] step 2/6: sensitivity, specificity and the other measures for every model; statistics
+[explain17 06:27:28 +2.8 min] step 3/6: fairness across patient groups
+[explain17 06:27:59 +3.3 min] step 4/6: what does the model rely on? (drop-group ablation, attribute-blind refit, plausibility, patient cards)
+[explain17 06:28:43 +4.0 min] step 5/6: where does the image model look? (occlusion)
+[explain17 06:28:53 +4.2 min]   image explanations skipped: no encoder_ssl.pt found (attach the step-13 output)
+[explain17 06:28:53 +4.2 min] step 6/6: write the outputs and the report
+# Step 17: how well, how fairly and how explainably does each model work? (2026-12-01 06:28)
+
+Train 1098 (OOF) / val 177. Final model: `this_run:final_calibrated`. Thresholds are chosen on OOF only and applied to val. Test split never read.
+
+## Verdicts (plain language)
+
+- Final model `this_run:final_calibrated`: OOF AUC 0.715; val AUC 0.654 (95% CI 0.56-0.73); at the balanced (Youden) threshold on val: sensitivity 0.68, specificity 0.60, PPV 0.42, NPV 0.82.
+- Statistical power: with 177 val patients (53 pCR) two models must differ by about 0.12 AUC before the difference can be detected; to detect +0.02 you would need ~6019 patients. Val-only differences smaller than that are noise, which is why the headline numbers are OOF on ~1,100 patients.
+- 1 of 1 models are significantly better than the subtype lookup on OOF after Holm correction for testing many models: this_run:final_calibrated
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: tpr gap +0.84 (95% CI +0.77 to +0.91).
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: fpr gap +0.67 (95% CI +0.60 to +0.73).
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: flag_rate gap +0.74 (95% CI +0.69 to +0.79).
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: ppv gap +0.48 (95% CI +0.42 to +0.54).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: tpr gap +0.90 (95% CI +0.84 to +0.94).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: fpr gap +0.67 (95% CI +0.61 to +0.74).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: flag_rate gap +0.76 (95% CI +0.71 to +0.80).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: ppv gap +0.45 (95% CI +0.39 to +0.50).
+- FAIRNESS FLAG: menopause = unknown vs pre: fpr gap -0.15 (95% CI -0.24 to -0.05).
+- FAIRNESS FLAG: menopause = unknown vs pre: flag_rate gap -0.14 (95% CI -0.24 to -0.05).
+- AUC by age: >=50 0.72 vs <50 0.71 (gap +0.01, CI -0.05 to +0.08).
+- AUC by menopause: post 0.73 vs pre 0.68 (gap +0.04, CI -0.03 to +0.12).
+- AUC by menopause: unknown 0.78 vs pre 0.68 (gap +0.09, CI -0.01 to +0.19).
+- AUC by race: black 0.69 vs white 0.73 (gap -0.04, CI -0.14 to +0.06).
+- AUC by race: other/unknown 0.65 vs white 0.73 (gap -0.08, CI -0.22 to +0.06).
+- Calibration across cohort: the score means DIFFERS in every group (baseline-risk test p = 0.003, slope test p = 0.436).
+- Calibration across subtype: the score means the same in every group (baseline-risk test p = 0.758, slope test p = 0.854).
+- Calibration across age: the score means the same in every group (baseline-risk test p = 0.940, slope test p = 0.796).
+- Calibration across menopause: the score means the same in every group (baseline-risk test p = 0.956, slope test p = 0.488).
+- Calibration across race: the score means the same in every group (baseline-risk test p = 0.732, slope test p = 0.194).
+- Plausibility: 4 inputs act as clinical knowledge predicts; none contradicts it.
+[explain17 06:28:54 +4.2 min] done -> /kaggle/working/results/vaib/step17/explain
+[06:28:58 | 0.08 h elapsed, 10.92 h left] finished in 4.3 min
+[06:28:58 | 0.08 h elapsed, 10.92 h left] 1. done
+
+##### [cell 8]
+
+=== Every model (val unless stated; the Youden threshold was chosen on OOF) ===
+                    model  oof_auc  val_auc  val_auc_ci_lo  val_auc_ci_hi  val_auprc  val_brier  val_ece  prevalence_val  youden_sensitivity  youden_specificity  youden_PPV  youden_NPV  youden_balanced_accuracy  youden_F1  youden_MCC
+this_run:final_calibrated    0.715    0.654          0.563          0.735      0.467      0.199    0.071           0.299               0.679               0.605       0.424       0.815                     0.642      0.522       0.260
+           subtype_lookup    0.643    0.662          0.575          0.737      0.411      0.198    0.061           0.299               0.792               0.435       0.375       0.831                     0.614      0.509       0.217
+
+=== Three operating points per model (sensitivity, specificity, PPV, NPV, F1, MCC, LR+/-) ===
+                    model set operating_point  threshold  sensitivity  specificity   PPV   NPV  balanced_accuracy    F1   MCC  LR_plus  LR_minus  flagged_pct  sens_ci_lo  sens_ci_hi  spec_ci_lo  spec_ci_hi
+this_run:final_calibrated oof          youden      0.312        0.698        0.663 0.461 0.842              0.680 0.555 0.330    2.069     0.456        0.443       0.645       0.745       0.629       0.695
+this_run:final_calibrated val          youden      0.312        0.679        0.605 0.424 0.815              0.642 0.522 0.260    1.719     0.530        0.480       0.545       0.789       0.517       0.686
+this_run:final_calibrated oof rule_out_sens90      0.153        0.900        0.329 0.357 0.889              0.615 0.511 0.238    1.343     0.303        0.738       0.863       0.928       0.297       0.363
+this_run:final_calibrated val rule_out_sens90      0.153        0.849        0.363 0.363 0.849              0.606 0.508 0.212    1.333     0.416        0.701       0.729       0.921       0.284       0.450
+this_run:final_calibrated oof  rule_in_spec90      0.459        0.283        0.907 0.558 0.754              0.595 0.376 0.244    3.059     0.790        0.148       0.237       0.335       0.885       0.926
+this_run:final_calibrated val  rule_in_spec90      0.459        0.245        0.839 0.394 0.722              0.542 0.302 0.099    1.521     0.900        0.186       0.149       0.376       0.764       0.893
+           subtype_lookup oof          youden      0.373        0.798        0.502 0.398 0.857              0.650 0.531 0.276    1.601     0.403        0.586       0.750       0.838       0.467       0.537
+           subtype_lookup val          youden      0.373        0.792        0.435 0.375 0.831              0.614 0.509 0.217    1.404     0.477        0.633       0.665       0.880       0.351       0.523
+           subtype_lookup oof rule_out_sens90      0.140        0.900        0.206 0.319 0.833              0.553 0.471 0.127    1.134     0.484        0.825       0.863       0.928       0.179       0.236
+           subtype_lookup val rule_out_sens90      0.140        1.000        0.000 0.299   NaN              0.500 0.461   NaN    1.000       NaN        1.000       0.932       1.000      -0.000       0.030
+           subtype_lookup oof  rule_in_spec90      0.427        0.128        0.903 0.353 0.715              0.516 0.188 0.046    1.323     0.965        0.106       0.096       0.169       0.881       0.922
+           subtype_lookup val  rule_in_spec90      0.427        0.000        1.000   NaN 0.701              0.500 0.000   NaN      NaN     1.000        0.000      -0.000       0.068       0.970       1.000
+
+=== Paired AUC differences vs the lookup / final model (Holm-corrected p) ===
+                reference                     model  n_oof  oof_diff  oof_ci_lo  oof_ci_hi  oof_p  val_diff  val_ci_lo  val_ci_hi  val_p  oof_p_holm  val_p_holm
+           subtype_lookup this_run:final_calibrated   1098     0.072      0.045      0.101    0.0    -0.008     -0.075      0.062  0.804         0.0       0.804
+this_run:final_calibrated            subtype_lookup   1098    -0.072     -0.101     -0.045    0.0     0.008     -0.062      0.075  0.804         0.0       0.804
+
+=== What can the data detect? (power) ===
+        set    n  pCR+  auc_used  se_auc  ci_halfwidth  min_detectable_auc_gap  patients_needed_for_gap_0.02  patients_needed_for_gap_0.03  patients_needed_for_gap_0.05
+oof (train) 1098   321     0.715   0.018         0.035                   0.045                          5564                          2473                           891
+        val  177    53     0.654   0.047         0.091                   0.117                          6019                          2675                           963
+
+##### [cell 10]
+
+=== Who is in the data (all cohorts) ===
+ grouping         group cohort   n  pCR_rate
+  subtype         HER2+   duke  69     0.333
+  subtype     HR+/HER2-   duke 124     0.089
+  subtype            TN   duke  62     0.306
+  subtype         HER2+  ispy1  44     0.455
+  subtype     HR+/HER2-  ispy1  54     0.093
+  subtype            TN  ispy1  36     0.306
+  subtype       unknown  ispy1   3     0.333
+  subtype         HER2+  ispy2 223     0.462
+  subtype     HR+/HER2-  ispy2 341     0.173
+  subtype            TN  ispy2 319     0.382
+  subtype         HER2+    ALL 336     0.435
+  subtype     HR+/HER2-    ALL 519     0.145
+  subtype            TN    ALL 417     0.365
+  subtype       unknown    ALL   3     0.333
+      age           <50   duke 136     0.265
+      age          >=50   duke 119     0.143
+      age           <50  ispy1  77     0.299
+      age          >=50  ispy1  60     0.233
+      age           <50  ispy2 464     0.317
+      age          >=50  ispy2 416     0.327
+      age       unknown  ispy2   3     0.333
+      age           <50    ALL 677     0.304
+      age          >=50    ALL 595     0.281
+      age       unknown    ALL   3     0.333
+menopause          post   duke 117     0.128
+menopause           pre   duke 138     0.275
+menopause       unknown  ispy1 137     0.270
+menopause          post  ispy2 338     0.337
+menopause           pre  ispy2 510     0.318
+menopause       unknown  ispy2  35     0.229
+menopause          post    ALL 455     0.284
+menopause           pre    ALL 648     0.309
+menopause       unknown    ALL 172     0.262
+     race         black   duke  69     0.203
+     race other/unknown   duke  21     0.143
+     race         white   duke 165     0.218
+     race         black  ispy1  27     0.148
+     race other/unknown  ispy1   8     0.500
+     race         white  ispy1 102     0.284
+     race         black  ispy2 106     0.311
+     race other/unknown  ispy2  69     0.319
+     race         white  ispy2 708     0.323
+     race         black    ALL 202     0.252
+     race other/unknown    ALL  98     0.296
+     race         white    ALL 975     0.302
+
+=== Per group: AUC, calibration, flag rate, TPR, FPR, PPV ===
+set  grouping         group   n  pCR+  observed_rate  mean_predicted   tpr   fpr   ppv  flag_rate   auc  auc_ci_lo  auc_ci_hi  cal_intercept  cal_slope   ece                     model
+oof    cohort          duke 210    43          0.205           0.288 0.698 0.323 0.357      0.400 0.739      0.653      0.811         -0.515      0.999 0.092 this_run:final_calibrated
+oof    cohort         ispy1 104    26          0.250           0.273 0.731 0.282 0.463      0.394 0.794      0.714      0.876         -0.138      1.382 0.117 this_run:final_calibrated
+oof    cohort         ispy2 784   252          0.321           0.296 0.694 0.350 0.485      0.460 0.701      0.666      0.738          0.137      0.940 0.053 this_run:final_calibrated
+oof   subtype         HER2+ 287   122          0.425           0.419 0.844 0.673 0.481      0.746 0.646      0.586      0.705          0.027      0.849 0.019 this_run:final_calibrated
+oof   subtype     HR+/HER2- 454    64          0.141           0.145 0.000 0.005 0.000      0.004 0.604      0.534      0.677         -0.030      0.808 0.007 this_run:final_calibrated
+oof   subtype            TN 354   134          0.379           0.378 0.896 0.677 0.446      0.760 0.617      0.566      0.677          0.001      1.020 0.066 this_run:final_calibrated
+oof       age           <50 584   180          0.308           0.310 0.700 0.364 0.462      0.467 0.709      0.665      0.753         -0.007      1.012 0.012 this_run:final_calibrated
+oof       age          >=50 511   140          0.274           0.273 0.700 0.310 0.460      0.417 0.721      0.668      0.773          0.005      0.964 0.038 this_run:final_calibrated
+oof menopause          post 393   109          0.277           0.275 0.697 0.306 0.466      0.415 0.728      0.673      0.780          0.013      1.031 0.046 this_run:final_calibrated
+oof menopause           pre 571   180          0.315           0.313 0.700 0.386 0.455      0.485 0.683      0.636      0.731          0.014      0.891 0.042 this_run:final_calibrated
+oof menopause       unknown 134    32          0.239           0.255 0.688 0.235 0.478      0.343 0.778      0.679      0.872         -0.098      1.237 0.094 this_run:final_calibrated
+oof      race         black 179    45          0.251           0.262 0.578 0.313 0.382      0.380 0.686      0.611      0.766         -0.063      0.756 0.048 this_run:final_calibrated
+oof      race other/unknown  84    28          0.333           0.323 0.679 0.411 0.452      0.500 0.649      0.517      0.753          0.052      0.597 0.092 this_run:final_calibrated
+oof      race         white 835   248          0.297           0.295 0.722 0.336 0.476      0.450 0.727      0.690      0.765          0.009      1.083 0.032 this_run:final_calibrated
+val    cohort          duke  45    10          0.222           0.342 0.700 0.457 0.304      0.511 0.689      0.494      0.850         -0.706      0.820 0.143 this_run:final_calibrated
+val    cohort         ispy1  33    11          0.333           0.247 0.636 0.227 0.583      0.364 0.669      0.433      0.871          0.482      0.740 0.151 this_run:final_calibrated
+val    cohort         ispy2  99    32          0.323           0.307 0.688 0.418 0.440      0.505 0.658      0.555      0.765          0.085      0.625 0.087 this_run:final_calibrated
+val   subtype         HER2+  49    24          0.490           0.436 0.833 0.640 0.556      0.735 0.618      0.456      0.758          0.247      0.537 0.177 this_run:final_calibrated
+val   subtype     HR+/HER2-  65    11          0.169           0.127 0.000 0.000   NaN      0.000 0.495      0.236      0.768          0.342      0.104 0.053 this_run:final_calibrated
+val   subtype            TN  63    18          0.286           0.387 0.889 0.733 0.327      0.778 0.531      0.380      0.681         -0.475      0.279 0.101 this_run:final_calibrated
+val       age           <50  93    26          0.280           0.341 0.769 0.448 0.400      0.538 0.671      0.542      0.789         -0.335      0.772 0.130 this_run:final_calibrated
+val       age          >=50  84    27          0.321           0.265 0.593 0.333 0.457      0.417 0.658      0.520      0.777          0.320      0.604 0.093 this_run:final_calibrated
+val menopause          post  62    20          0.323           0.309 0.700 0.429 0.438      0.516 0.698      0.541      0.834          0.076      0.784 0.089 this_run:final_calibrated
+val menopause           pre  77    20          0.260           0.327 0.700 0.404 0.378      0.481 0.649      0.515      0.785         -0.379      0.670 0.095 this_run:final_calibrated
+val menopause       unknown  38    13          0.342           0.255 0.615 0.320 0.500      0.421 0.612      0.390      0.809          0.480      0.462 0.165 this_run:final_calibrated
+val      race         black  23     6          0.261           0.328 0.667 0.353 0.400      0.435 0.647      0.387      0.907         -0.370      0.585 0.135 this_run:final_calibrated
+val      race other/unknown  14     1          0.071           0.374 1.000 0.615 0.111      0.643 0.923      0.750      1.000         -2.317      3.411 0.302 this_run:final_calibrated
+val      race         white 140    46          0.329           0.295 0.674 0.372 0.470      0.471 0.666      0.564      0.757          0.186      0.692 0.086 this_run:final_calibrated
+
+=== Gaps against the largest group with 95% CIs (DISPARITY = CI excludes 0 and the gap is large) ===
+set  grouping         group reference_group    metric  group_value  reference_value    gap  ci_lo  ci_hi                              verdict                     model
+oof    cohort          duke           ispy2       tpr        0.698            0.694  0.003 -0.142  0.151 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort          duke           ispy2       fpr        0.323            0.350 -0.026 -0.118  0.051 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort          duke           ispy2 flag_rate        0.400            0.460 -0.060 -0.135  0.008 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort          duke           ispy2       ppv        0.357            0.485 -0.128 -0.231  0.000 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort          duke           ispy2       auc        0.739            0.701  0.037 -0.048  0.132 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort         ispy1           ispy2       tpr        0.731            0.694  0.036 -0.114  0.193 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort         ispy1           ispy2       fpr        0.282            0.350 -0.068 -0.168  0.035 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort         ispy1           ispy2 flag_rate        0.394            0.460 -0.066 -0.157  0.027 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort         ispy1           ispy2       ppv        0.463            0.485 -0.021 -0.172  0.138 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof    cohort         ispy1           ispy2       auc        0.794            0.701  0.093 -0.007  0.183 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof   subtype         HER2+       HR+/HER2-       tpr        0.844            0.000  0.844  0.773  0.914                            DISPARITY this_run:final_calibrated
+oof   subtype         HER2+       HR+/HER2-       fpr        0.673            0.005  0.668  0.601  0.734                            DISPARITY this_run:final_calibrated
+oof   subtype         HER2+       HR+/HER2- flag_rate        0.746            0.004  0.741  0.692  0.791                            DISPARITY this_run:final_calibrated
+oof   subtype         HER2+       HR+/HER2-       ppv        0.481            0.000  0.481  0.417  0.544                            DISPARITY this_run:final_calibrated
+oof   subtype         HER2+       HR+/HER2-       auc        0.646            0.604  0.042 -0.058  0.135 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof   subtype            TN       HR+/HER2-       tpr        0.896            0.000  0.896  0.843  0.944                            DISPARITY this_run:final_calibrated
+oof   subtype            TN       HR+/HER2-       fpr        0.677            0.005  0.672  0.605  0.735                            DISPARITY this_run:final_calibrated
+oof   subtype            TN       HR+/HER2- flag_rate        0.760            0.004  0.755  0.710  0.799                            DISPARITY this_run:final_calibrated
+oof   subtype            TN       HR+/HER2-       ppv        0.446            0.000  0.446  0.386  0.504                            DISPARITY this_run:final_calibrated
+oof   subtype            TN       HR+/HER2-       auc        0.617            0.604  0.013 -0.077  0.105 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof       age          >=50             <50       tpr        0.700            0.700  0.000 -0.107  0.099 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof       age          >=50             <50       fpr        0.310            0.364 -0.054 -0.119  0.010 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof       age          >=50             <50 flag_rate        0.417            0.467 -0.051 -0.111  0.007 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof       age          >=50             <50       ppv        0.460            0.462 -0.001 -0.088  0.091 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof       age          >=50             <50       auc        0.721            0.709  0.013 -0.049  0.082 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof menopause          post             pre       tpr        0.697            0.700 -0.003 -0.102  0.110 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof menopause          post             pre       fpr        0.306            0.386 -0.080 -0.149 -0.021 difference, below the size threshold this_run:final_calibrated
+oof menopause          post             pre flag_rate        0.415            0.485 -0.070 -0.134 -0.010 difference, below the size threshold this_run:final_calibrated
+oof menopause          post             pre       ppv        0.466            0.455  0.011 -0.083  0.101 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof menopause          post             pre       auc        0.728            0.683  0.045 -0.026  0.119 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof menopause       unknown             pre       tpr        0.688            0.700 -0.012 -0.183  0.148 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof menopause       unknown             pre       fpr        0.235            0.386 -0.151 -0.239 -0.051                            DISPARITY this_run:final_calibrated
+oof menopause       unknown             pre flag_rate        0.343            0.485 -0.142 -0.237 -0.046                            DISPARITY this_run:final_calibrated
+oof menopause       unknown             pre       ppv        0.478            0.455  0.023 -0.132  0.182 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof menopause       unknown             pre       auc        0.778            0.683  0.095 -0.008  0.195 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race         black           white       tpr        0.578            0.722 -0.144 -0.295  0.009 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race         black           white       fpr        0.313            0.336 -0.022 -0.109  0.056 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race         black           white flag_rate        0.380            0.450 -0.070 -0.142  0.006 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race         black           white       ppv        0.382            0.476 -0.094 -0.203  0.031 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race         black           white       auc        0.686            0.727 -0.041 -0.141  0.058 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race other/unknown           white       tpr        0.679            0.722 -0.043 -0.199  0.131 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race other/unknown           white       fpr        0.411            0.336  0.075 -0.053  0.206 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race other/unknown           white flag_rate        0.500            0.450  0.050 -0.045  0.161 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race other/unknown           white       ppv        0.452            0.476 -0.024 -0.184  0.139 no evidence of a gap (CI includes 0) this_run:final_calibrated
+oof      race other/unknown           white       auc        0.649            0.727 -0.079 -0.221  0.056 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort          duke           ispy2       tpr        0.700            0.688  0.012 -0.293  0.323 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort          duke           ispy2       fpr        0.457            0.418  0.039 -0.165  0.239 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort          duke           ispy2 flag_rate        0.511            0.505  0.006 -0.184  0.180 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort          duke           ispy2       ppv        0.304            0.440 -0.136 -0.366  0.097 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort          duke           ispy2       auc        0.689            0.658  0.031 -0.186  0.217 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort         ispy1           ispy2       tpr        0.636            0.688 -0.051 -0.402  0.243 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort         ispy1           ispy2       fpr        0.227            0.418 -0.191 -0.356  0.000 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort         ispy1           ispy2 flag_rate        0.364            0.505 -0.141 -0.313  0.030 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort         ispy1           ispy2       ppv        0.583            0.440  0.143 -0.183  0.465 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val    cohort         ispy1           ispy2       auc        0.669            0.658  0.012 -0.250  0.255 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val   subtype         HER2+       HR+/HER2-       tpr        0.833            0.000  0.833  0.703  1.000                            DISPARITY this_run:final_calibrated
+val   subtype         HER2+       HR+/HER2-       fpr        0.640            0.000  0.640  0.416  0.821                            DISPARITY this_run:final_calibrated
+val   subtype         HER2+       HR+/HER2- flag_rate        0.735            0.000  0.735  0.592  0.857                            DISPARITY this_run:final_calibrated
+val   subtype         HER2+       HR+/HER2-       auc        0.618            0.495  0.123 -0.149  0.426 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val   subtype            TN       HR+/HER2-       tpr        0.889            0.000  0.889  0.733  1.000                            DISPARITY this_run:final_calibrated
+val   subtype            TN       HR+/HER2-       fpr        0.733            0.000  0.733  0.600  0.846                            DISPARITY this_run:final_calibrated
+val   subtype            TN       HR+/HER2- flag_rate        0.778            0.000  0.778  0.667  0.857                            DISPARITY this_run:final_calibrated
+val   subtype            TN       HR+/HER2-       auc        0.531            0.495  0.036 -0.263  0.302 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val       age          >=50             <50       tpr        0.593            0.769 -0.177 -0.425  0.069 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val       age          >=50             <50       fpr        0.333            0.448 -0.114 -0.282  0.063 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val       age          >=50             <50 flag_rate        0.417            0.538 -0.121 -0.262  0.025 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val       age          >=50             <50       ppv        0.457            0.400  0.057 -0.145  0.298 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val       age          >=50             <50       auc        0.658            0.671 -0.013 -0.183  0.171 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause          post             pre       tpr        0.700            0.700  0.000 -0.278  0.308 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause          post             pre       fpr        0.429            0.404  0.025 -0.154  0.228 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause          post             pre flag_rate        0.516            0.481  0.036 -0.119  0.201 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause          post             pre       ppv        0.438            0.378  0.059 -0.158  0.296 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause          post             pre       auc        0.698            0.649  0.048 -0.174  0.247 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause       unknown             pre       tpr        0.615            0.700 -0.085 -0.414  0.273 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause       unknown             pre       fpr        0.320            0.404 -0.084 -0.286  0.150 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause       unknown             pre flag_rate        0.421            0.481 -0.059 -0.256  0.137 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause       unknown             pre       ppv        0.500            0.378  0.122 -0.158  0.422 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val menopause       unknown             pre       auc        0.612            0.649 -0.037 -0.308  0.217 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val      race         black           white       tpr        0.667            0.674 -0.007 -0.423  0.388 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val      race         black           white       fpr        0.353            0.372 -0.019 -0.251  0.197 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val      race         black           white flag_rate        0.435            0.471 -0.037 -0.241  0.158 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val      race         black           white       ppv        0.400            0.470 -0.070 -0.374  0.313 no evidence of a gap (CI includes 0) this_run:final_calibrated
+val      race         black           white       auc        0.647            0.666 -0.019 -0.266  0.241 no evidence of a gap (CI includes 0) this_run:final_calibrated
+
+=== Does the score mean the same thing in every group? (p-values) ===
+set  grouping  groups    n  p_baseline_risk_differs  p_slope_differs                     model
+oof    cohort       3 1098                    0.003            0.436 this_run:final_calibrated
+oof   subtype       3 1095                    0.758            0.854 this_run:final_calibrated
+oof       age       2 1095                    0.940            0.796 this_run:final_calibrated
+oof menopause       2  964                    0.956            0.488 this_run:final_calibrated
+oof      race       2 1014                    0.732            0.194 this_run:final_calibrated
+val    cohort       3  177                    0.158            0.918 this_run:final_calibrated
+val   subtype       3  177                    0.127            0.875 this_run:final_calibrated
+val       age       2  177                    0.150            0.672 this_run:final_calibrated
+val menopause       2  139                    0.300            0.797 this_run:final_calibrated
+val      race       2  163                    0.348            0.864 this_run:final_calibrated
+
+=== Does removing age / menopause / race make the model fairer? ===
+                            model  overall_auc  grouping         group reference_group metric    gap  ci_lo  ci_hi                              verdict
+               aware (all inputs)        0.717       age          >=50             <50    tpr  0.000 -0.093  0.097 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717       age          >=50             <50    fpr -0.051 -0.120  0.009 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717       age          >=50             <50    auc  0.013 -0.050  0.071 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717 menopause          post             pre    tpr -0.003 -0.106  0.108 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717 menopause          post             pre    fpr -0.076 -0.152  0.006 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717 menopause          post             pre    auc  0.046 -0.022  0.113 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717 menopause       unknown             pre    tpr -0.012 -0.173  0.162 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717 menopause       unknown             pre    fpr -0.151 -0.247 -0.057                            DISPARITY
+               aware (all inputs)        0.717 menopause       unknown             pre    auc  0.096 -0.001  0.200 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717      race         black           white    tpr -0.144 -0.311 -0.002                            DISPARITY
+               aware (all inputs)        0.717      race         black           white    fpr -0.024 -0.123  0.070 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717      race         black           white    auc -0.043 -0.147  0.046 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717      race other/unknown           white    tpr -0.043 -0.239  0.135 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717      race other/unknown           white    fpr  0.073 -0.060  0.202 no evidence of a gap (CI includes 0)
+               aware (all inputs)        0.717      race other/unknown           white    auc -0.073 -0.207  0.066 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718       age          >=50             <50    tpr  0.063 -0.025  0.159 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718       age          >=50             <50    fpr  0.047 -0.021  0.114 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718       age          >=50             <50    auc  0.011 -0.055  0.072 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718 menopause          post             pre    tpr  0.093 -0.005  0.187 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718 menopause          post             pre    fpr  0.028 -0.041  0.106 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718 menopause          post             pre    auc  0.041 -0.030  0.111 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718 menopause       unknown             pre    tpr  0.107 -0.034  0.260 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718 menopause       unknown             pre    fpr  0.009 -0.099  0.121 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718 menopause       unknown             pre    auc  0.054 -0.047  0.165 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718      race         black           white    tpr -0.095 -0.257  0.046 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718      race         black           white    fpr  0.013 -0.086  0.107 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718      race         black           white    auc -0.056 -0.150  0.029 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718      race other/unknown           white    tpr -0.012 -0.198  0.158 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718      race other/unknown           white    fpr  0.038 -0.088  0.163 no evidence of a gap (CI includes 0)
+blind (no age / menopause / race)        0.718      race other/unknown           white    auc -0.056 -0.187  0.076 no evidence of a gap (CI includes 0)
+
+##### [cell 12]
+
+=== What each kind of input is worth (AUC drop when removed, paired) ===
+                              group  n_inputs  auc_with_all  auc_without_group  auc_drop_when_removed  drop_ci_lo  drop_ci_hi  drop_p  auc_only_this_group
+                         ALL inputs        13         0.717                NaN                    NaN         NaN         NaN     NaN                  NaN
+                 subtype (HR, HER2)         2           NaN              0.606                  0.112       0.071       0.148    0.00                0.667
+demographics (age, menopause, race)         8           NaN              0.718                 -0.001      -0.012       0.010    0.94                0.519
+                        tumour size         2           NaN              0.686                  0.031       0.017       0.045    0.00                0.609
+                       image scores         1           NaN              0.717                 -0.000      -0.003       0.003    0.98                0.514
+
+=== Does every effect point the way clinical knowledge says? ===
+             input  expected_sign                                                                          why  std_coefficient  ci_lo  ci_hi                                       verdict
+               age             -1                  younger patients reach pCR slightly more often (weak prior)           -0.221 -0.369 -0.039                agrees with clinical knowledge
+       age_missing              0                                                                          NaN            0.014 -0.076  0.100                       no clinical expectation
+         menopause              0                                                                          NaN            0.003 -0.163  0.168                       no clinical expectation
+ menopause_missing              0                                                                          NaN           -0.116 -0.261  0.001                       no clinical expectation
+        race_white              0                                                                          NaN           -0.015 -0.216  0.218                       no clinical expectation
+race_white_missing              0                                                                          NaN            0.014 -0.076  0.100                       no clinical expectation
+        race_black              0                                                                          NaN           -0.090 -0.281  0.112                       no clinical expectation
+race_black_missing              0                                                                          NaN            0.014 -0.076  0.100                       no clinical expectation
+                HR             -1         hormone-receptor-positive tumours respond less often to chemotherapy           -0.632 -0.731 -0.329                agrees with clinical knowledge
+              HER2              1    HER2-positive tumours respond well to HER2-directed chemotherapy regimens            0.452  0.221  0.564                agrees with clinical knowledge
+   log_bbox_volume             -1                                          larger tumours reach pCR less often           -0.389 -0.621 -0.069                agrees with clinical knowledge
+   log_mask_volume             -1                                          larger tumours reach pCR less often            0.035 -0.157  0.211 not distinguishable from zero (CI includes 0)
+  logit(s13_kin16)              1 an image score that predicts pCR should raise the prediction when it is high           -0.158 -0.281  0.054 not distinguishable from zero (CI includes 0)
+
+=== Why did it say that for these patients? ===
+                          case               pid cohort subtype  predicted_pCR  true_pCR                                                                                                                                  top_drivers
+           confident and right    Breast_MRI_105   duke   HER2+          0.732         1               HER2 raises the odds (+0.76); HR raises the odds (+0.74); age raises the odds (+0.42); log_bbox_volume raises the odds (+0.24)
+           confident and right      ISPY2-551795  ispy2   HER2+          0.683         1               HER2 raises the odds (+0.76); HR raises the odds (+0.74); age raises the odds (+0.18); log_bbox_volume raises the odds (+0.16)
+           confident and right    Breast_MRI_797   duke   HER2+          0.667         1        HER2 raises the odds (+0.76); HR raises the odds (+0.74); log_bbox_volume raises the odds (+0.48); race_black lowers the odds (-0.20)
+           confident and right      ISPY2-519738  ispy2   HER2+          0.667         1               HER2 raises the odds (+0.76); HR raises the odds (+0.74); log_bbox_volume raises the odds (+0.34); age lowers the odds (-0.20)
+           confident and WRONG      ISPY2-215932  ispy2   HER2+          0.695         0               HER2 raises the odds (+0.76); HR raises the odds (+0.74); log_bbox_volume raises the odds (+0.19); age raises the odds (+0.12)
+           confident and WRONG      ISPY2-535569  ispy2   HER2+          0.686         0  HER2 raises the odds (+0.76); HR raises the odds (+0.74); log_bbox_volume raises the odds (+0.15); logit(s13_kin16) raises the odds (+0.12)
+           confident and WRONG    Breast_MRI_429   duke   HER2+          0.656         0               HER2 raises the odds (+0.76); HR raises the odds (+0.74); log_bbox_volume raises the odds (+0.18); age lowers the odds (-0.11)
+           confident and WRONG    Breast_MRI_395   duke   HER2+          0.619         0        HER2 raises the odds (+0.76); HR raises the odds (+0.74); race_black lowers the odds (-0.20); log_bbox_volume raises the odds (+0.14)
+uncertain (near the threshold) ACRIN-6698-131961  ispy2   HER2+          0.291         1 HER2 raises the odds (+0.76); HR lowers the odds (-0.54); menopause_missing lowers the odds (-0.31); log_bbox_volume raises the odds (+0.15)
+uncertain (near the threshold)      ISPY2-572793  ispy2      TN          0.288         0 HR raises the odds (+0.74); menopause_missing lowers the odds (-0.31); HER2 lowers the odds (-0.27); log_bbox_volume lowers the odds (-0.12)
+uncertain (near the threshold) ACRIN-6698-203060  ispy2   HER2+          0.284         0               HER2 raises the odds (+0.76); HR lowers the odds (-0.54); age lowers the odds (-0.18); log_bbox_volume lowers the odds (-0.14)
+uncertain (near the threshold)      ISPY2-515105  ispy2   HER2+          0.302         0  HER2 raises the odds (+0.76); log_bbox_volume lowers the odds (-0.64); HR lowers the odds (-0.54); logit(s13_kin16) raises the odds (+0.24)
+
+=== Who is flagged and who is missed? ===
+set                      outcome   n  mean_age  pct_post_menopausal  pct_HR+/HER2-  pct_HER2+  pct_TN  pct_duke  pct_ispy2  mean_log_tumour_volume
+oof         FN: missed responder  97    47.817                0.340          0.660      0.196   0.144     0.134      0.794                  11.930
+oof FP: flagged, did not respond 262    47.223                0.332          0.008      0.424   0.569     0.206      0.710                  11.445
+oof      TN: not flagged, no pCR 515    50.129                0.383          0.753      0.105   0.138     0.219      0.672                  12.001
+oof       TP: flagged, responded 224    47.417                0.339          0.000      0.460   0.536     0.134      0.781                  11.386
+
+##### [cell 12]
+
+=== Image model: which MRI phase does it use?: (not produced)
+
+=== Image model: does it look at the tumour? (per patient): (not produced)
+
+##### [cell 14]
+# Step 17: how well, how fairly and how explainably does each model work? (2026-12-01 06:28)
+
+Train 1098 (OOF) / val 177. Final model: `this_run:final_calibrated`. Thresholds are chosen on OOF only and applied to val. Test split never read.
+
+## Verdicts (plain language)
+
+- Final model `this_run:final_calibrated`: OOF AUC 0.715; val AUC 0.654 (95% CI 0.56-0.73); at the balanced (Youden) threshold on val: sensitivity 0.68, specificity 0.60, PPV 0.42, NPV 0.82.
+- Statistical power: with 177 val patients (53 pCR) two models must differ by about 0.12 AUC before the difference can be detected; to detect +0.02 you would need ~6019 patients. Val-only differences smaller than that are noise, which is why the headline numbers are OOF on ~1,100 patients.
+- 1 of 1 models are significantly better than the subtype lookup on OOF after Holm correction for testing many models: this_run:final_calibrated
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: tpr gap +0.84 (95% CI +0.77 to +0.91).
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: fpr gap +0.67 (95% CI +0.60 to +0.73).
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: flag_rate gap +0.74 (95% CI +0.69 to +0.79).
+- FAIRNESS FLAG: subtype = HER2+ vs HR+/HER2-: ppv gap +0.48 (95% CI +0.42 to +0.54).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: tpr gap +0.90 (95% CI +0.84 to +0.94).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: fpr gap +0.67 (95% CI +0.61 to +0.74).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: flag_rate gap +0.76 (95% CI +0.71 to +0.80).
+- FAIRNESS FLAG: subtype = TN vs HR+/HER2-: ppv gap +0.45 (95% CI +0.39 to +0.50).
+- FAIRNESS FLAG: menopause = unknown vs pre: fpr gap -0.15 (95% CI -0.24 to -0.05).
+- FAIRNESS FLAG: menopause = unknown vs pre: flag_rate gap -0.14 (95% CI -0.24 to -0.05).
+- AUC by age: >=50 0.72 vs <50 0.71 (gap +0.01, CI -0.05 to +0.08).
+- AUC by menopause: post 0.73 vs pre 0.68 (gap +0.04, CI -0.03 to +0.12).
+- AUC by menopause: unknown 0.78 vs pre 0.68 (gap +0.09, CI -0.01 to +0.19).
+- AUC by race: black 0.69 vs white 0.73 (gap -0.04, CI -0.14 to +0.06).
+- AUC by race: other/unknown 0.65 vs white 0.73 (gap -0.08, CI -0.22 to +0.06).
+- Calibration across cohort: the score means DIFFERS in every group (baseline-risk test p = 0.003, slope test p = 0.436).
+- Calibration across subtype: the score means the same in every group (baseline-risk test p = 0.758, slope test p = 0.854).
+- Calibration across age: the score means the same in every group (baseline-risk test p = 0.940, slope test p = 0.796).
+- Calibration across menopause: the score means the same in every group (baseline-risk test p = 0.956, slope test p = 0.488).
+- Calibration across race: the score means the same in every group (baseline-risk test p = 0.732, slope test p = 0.194).
+- Plausibility: 4 inputs act as clinical knowledge predicts; none contradicts it.
+- What the model relies on: removing subtype (HR, HER2) costs +0.112 AUC (95% CI +0.071 to +0.148, p 0.000), the largest of any input group.
+- The image scores: removing them costs -0.000 AUC (p 0.980); that is the image's own contribution once clinical data are known.
+
+## 1. Every model: discrimination and the Youden operating point (val)
+
+| model | oof_auc | val_auc | val_auc_ci_lo | val_auc_ci_hi | val_auprc | val_brier | val_ece | youden_sensitivity | youden_specificity | youden_PPV | youden_NPV | youden_balanced_accuracy | youden_F1 | youden_MCC |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| this_run:final_calibrated | 0.715 | 0.654 | 0.563 | 0.735 | 0.467 | 0.199 | 0.071 | 0.679 | 0.605 | 0.424 | 0.815 | 0.642 | 0.522 | 0.260 |
+| subtype_lookup | 0.643 | 0.662 | 0.575 | 0.737 | 0.411 | 0.198 | 0.061 | 0.792 | 0.435 | 0.375 | 0.831 | 0.614 | 0.509 | 0.217 |
+
+## 2. Sensitivity / specificity / PPV / NPV / F1 / MCC / likelihood ratios at three operating points
+
+Balanced (Youden), rule-out (sensitivity >= 90%) and rule-in (specificity >= 90%), thresholds fixed on OOF. Sensitivity and specificity carry Wilson 95% CIs (`sens_ci_*`, `spec_ci_*` in zoo_metrics.csv).
+
+| model | operating_point | threshold | TP | FP | TN | FN | sensitivity | specificity | PPV | NPV | balanced_accuracy | F1 | MCC | LR_plus | LR_minus | flagged_pct |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| this_run:final_calibrated | youden | 0.312 | 36 | 49 | 75 | 17 | 0.679 | 0.605 | 0.424 | 0.815 | 0.642 | 0.522 | 0.260 | 1.719 | 0.530 | 0.480 |
+| this_run:final_calibrated | rule_out_sens90 | 0.153 | 45 | 79 | 45 | 8 | 0.849 | 0.363 | 0.363 | 0.849 | 0.606 | 0.508 | 0.212 | 1.333 | 0.416 | 0.701 |
+| this_run:final_calibrated | rule_in_spec90 | 0.459 | 13 | 20 | 104 | 40 | 0.245 | 0.839 | 0.394 | 0.722 | 0.542 | 0.302 | 0.099 | 1.521 | 0.900 | 0.186 |
+| subtype_lookup | youden | 0.373 | 42 | 70 | 54 | 11 | 0.792 | 0.435 | 0.375 | 0.831 | 0.614 | 0.509 | 0.217 | 1.404 | 0.477 | 0.633 |
+| subtype_lookup | rule_out_sens90 | 0.140 | 53 | 124 | 0 | 0 | 1.000 | 0.000 | 0.299 |  | 0.500 | 0.461 |  | 1.000 |  | 1.000 |
+| subtype_lo
+[06:28:58 | 0.08 h elapsed, 10.92 h left] wrote /kaggle/working/results/vaib/step17/RESULTS_step17.md (the full report; the first lines are the plain-language verdicts)

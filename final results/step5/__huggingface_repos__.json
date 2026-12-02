@@ -1,0 +1,1 @@
+{"repos": [{"repoId": "facebook/vit-mae-base", "repoType": "model", "commitHash": "25b184bea5538bf5c4c852c79d221195fdd2778d", "filePaths": ["model.safetensors", "config.json"]}]}

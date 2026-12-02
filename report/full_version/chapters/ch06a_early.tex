@@ -1,0 +1,238 @@
+% ==============================================================================================
+\section{Clinical baselines and the subtype lookup (11 October)}
+\label{sec:res:clinical}
+\paragraph{Objective and setup.} Establish the non-imaging floor that every image model must beat. B0 uses HR, HER2, race, menopausal status and age; B1 adds the log tumour-box volume. Logistic regression (L2) and random forests (minimum leaf size 40) were tuned by five-fold cross-validation on the training partition (B0 LR $C=0.01$, B1 LR $C=0.03$) and scored on the validation partition; random forests were repeated with three seeds. The subtype lookup assigns each validation patient the training \pcr\ rate of their subtype (HR+/HER2$-$ 0.141, HER2+ 0.427, TN 0.379).
+
+\begin{table}[t]
+\centering
+\caption{Clinical baselines on the validation partition (177 patients, 53 \pcr+).}
+\label{tab:clin}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{AUC (95\% CI)} & \textbf{AUPRC} & \textbf{ECE} & \textbf{Duke} & \textbf{I-SPY1} & \textbf{I-SPY2}\\
+\midrule
+B0 LR & 0.639 (0.55--0.73) & 0.461 & 0.039 & 0.669 & 0.736 & 0.598\\
+B0 RF (seed 0) & 0.645 (0.55--0.73) & 0.480 & 0.035 & 0.646 & 0.736 & 0.622\\
+B1 LR (+ tumour size) & 0.653 (0.57--0.74) & 0.448 & 0.041 & 0.666 & 0.690 & 0.654\\
+B1 RF (seed 0) & 0.659 (0.57--0.74) & 0.460 & 0.019 & 0.683 & 0.686 & 0.648\\
+\textbf{Subtype lookup} & \textbf{0.662} (0.58--0.74) & 0.411 & 0.061 & 0.717 & 0.674 & 0.638\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results and interpretation.} Table~\ref{tab:clin} shows that the clinical ceiling is about 0.65--0.66 and that almost all of it is receptor subtype: the paired difference B1 LR minus lookup is $-0.009$ (95\% CI $-0.08$ to $+0.06$). Random-forest seeds differ by about 0.005. The stronger clinical predictors (grade, Ki-67, T and N stage, treatment arm) are absent from the public metadata. The lookup is the number to beat; it is not a weak straw man, but a strong, interpretable rule.
+
+% ==============================================================================================
+\section{First image-only and fusion models (9--14 October)}
+\label{sec:res:first}
+\paragraph{Objective and setup.} Reproduce the ViT image-only model of the dataset paper with our own correctly built inputs (B3), and test our end-to-end fusion models F1 and F2 (Chapter~\ref{ch:methods}). Data: cache v1 (uint8 RGB, native pixels), all three cohorts, training partition for fitting and validation partition for early stopping and reporting. Model: MAE ViT-B/16, four trainable blocks, loss $0.5\,\mathrm{BCE}+0.5\,\mathrm{focal}$, eight random slices per patient (Table~\ref{tab:hparams}). These runs used the augmentation that sheared images (Section~\ref{sec:impl:debug}) and were not repeated with the corrected code.
+
+\begin{table}[t]
+\centering
+\caption{First image-only and fusion runs on cache v1 (validation partition; one seed each; best epoch chosen on validation \auc).}
+\label{tab:first}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{AUC (95\% CI)} & \textbf{AUPRC} & \textbf{ECE} & \textbf{Best ep.} & \textbf{Duke} & \textbf{I-SPY1} & \textbf{I-SPY2}\\
+\midrule
+B3 ViT, image only & 0.530 (0.44--0.63) & 0.338 & 0.063 & 1/10 & 0.566 & 0.362 & 0.569\\
+F1 concatenation & 0.678 (0.59--0.76) & 0.463 & 0.095 & 6/15 & 0.674 & 0.653 & 0.697\\
+F2 attention fusion & 0.690 (0.60--0.77) & 0.516 & 0.080 & 2/11 & 0.760 & 0.742 & 0.651\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} The image-only B3 model did not learn (Table~\ref{tab:first}, Figure~\ref{fig:curves-vit}a): its training loss stayed at 0.393$\to$0.370 over ten epochs, which is about the loss of a constant prediction of the 29\% base rate (about 0.40), its predictions were nearly constant (standard deviation 0.03), its best epoch was the first, and its AUC on I-SPY1 was 0.36, below chance. The fusion models reached 0.678 and 0.690, but F2 already scored 0.658 at epoch~0, before any image weight had been trained, so the score came mostly from the clinical tokens. The auxiliary heads, which predict HR and HER2 from the image, reached only about 0.55 and 0.6 \auc, indicating that the image features carried little information.
+
+\paragraph{Interpretation and conclusion.} The pattern ``training loss does not move'' points to an input or recipe problem (underfitting), not to overfitting. This triggered the diagnostic work of Section~\ref{sec:res:step3}. The fusion numbers were treated as preliminary because of the augmentation defect and because they were dominated by clinical information.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_curves_vit.pdf}
+\caption{(a)~Training loss of the image-only ViT on cache v1 (it barely moves) and on cache v2 (it falls). (b)~Validation \auc\ per epoch for the image-only ViT on the two caches and for the fusion models F1 and F2 (cache v1); F2 starts at 0.66 before the image encoder contributes. (c)~Step 7: three seeds of the DINOv2 fusion model and the best image-only ViT setting (validation \auc\ per epoch).}
+\label{fig:curves-vit}
+\end{figure}
+
+% ==============================================================================================
+\section{Exploratory analysis and input diagnostics (steps 0 and 3)}
+\label{sec:res:step3}
+\paragraph{Objective.} Find out what the ViT actually sees. Step~0 inspects a 7-patient sample; the exploratory notebook and step~3 run on the full data, training patients only.
+
+\paragraph{Findings.} (i)~\emph{Field of view varies.} Because the caches keep the native pixel size, a 224-pixel input covers 70--315~mm (median 153--175~mm by cohort); the same 2~cm tumour spans about 64 pixels on one scan and 14 on another (Figure~\ref{fig:crops}). (ii)~\emph{The tumour saturates.} The joint 99.5th-percentile ceiling lies below the enhancing tumour: on average 57\% of tumour pixels in I-SPY1, 37\% in I-SPY2 and 13\% in Duke are clipped to the maximum in the early or late channel (Table~\ref{tab:sat}), which removes the contrast between washout and persistent enhancement and the internal texture. (iii)~\emph{The tumour is small in the input.} With the fixed crop the tumour box takes 28--43\% of the input width; a tumour-scale crop raises this to 63--68\% (Table~\ref{tab:sat}). (iv)~\emph{End slices carry little tumour,} so labelling them with the patient's outcome adds noise. These findings explain the failure of B3: the input was dominated by a saturated, tiny, variably scaled tumour. Figure~\ref{fig:norm-gallery} shows the same slices under each of the normalisations designed in response, and Figure~\ref{fig:saturation} plots the saturation and tumour-share numbers of Table~\ref{tab:sat}.
+
+\begin{table}[t]
+\centering
+\caption{Mean fraction of tumour pixels saturated, by normalisation and cohort, and tumour share of the input width, by crop (step 3, training patients, cache v1). \emph{On v1 caches only the first column measures the loss; the other columns cannot see what v1 already clipped.}}
+\label{tab:sat}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lcccccccc|lccc@{}}
+\toprule
+ & \textbf{v1 clipped} & \textbf{joint\_pct} & \textbf{pre\_ref} & \textbf{zscore} & \textbf{sub} & \textbf{kinetic} & \textbf{early3} & & \textbf{Crop} & \textbf{Duke} & \textbf{I-SPY1} & \textbf{I-SPY2}\\
+\midrule
+Duke & 0.129 & 0.123 & 0 & 0.001 & 0.145 & 0.024 & 0.078 & & fixed & 0.28 & 0.43 & 0.41\\
+I-SPY1 & 0.570 & 0.575 & 0 & 0.040 & 0.077 & 0.053 & 0.508 & & tumour & 0.63 & 0.68 & 0.67\\
+I-SPY2 & 0.371 & 0.369 & 0 & 0.000 & 0.036 & 0.008 & 0.322 & & mm & 0.47 & 0.68 & 0.67\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_crop_chain.jpg}
+\caption{The cropping chain of the first pipeline for one I-SPY1 patient: the archive slice (256~px = 200~mm, left), the cache crop (240~px = 188~mm) and the model input (224~px = 175~mm). The window size in millimetres is the pixel count times the pixel size, so it differs between patients.}
+\label{fig:crops}
+\end{figure}
+
+\paragraph{Signal check without deep learning.} Sixteen hand-crafted kinetic features (functional tumour volume, PE and SER statistics, washout fractions) scored a cross-validated \auc\ of only 0.531 on the training patients (below the cohort-only floor of 0.552) but 0.615 on the validation patients (95\% CI 0.52--0.71); a model with the one-hot cohort alone scored 0.552 and 0.544, and kinetic features plus cohort 0.592 and 0.585. Single-feature AUCs on the training patients were between 0.446 (log box volume) and 0.535 (fraction of enhancing tumour volume). We read the validation value as luck: it is not supported by cross-validation. The conclusion is that simple enhancement statistics carry at most a weak signal.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{step3_norm_gallery.jpg}
+\caption{The same middle tumour slice of four I-SPY1 training patients (rows; two non-responders, two responders) under each of the nine normalisations (columns; the white contour is the tumour mask). Row~4 shows an acquisition artefact. The \texttt{sub}, \texttt{kinetic} and \texttt{pre\_ref} variants show the tumour without saturating it.}
+\label{fig:norm-gallery}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{step3_saturation.png}
+\caption{Left: fraction of tumour pixels saturated per normalisation and cohort. Right: tumour share of the input width by crop. Data of Table~\ref{tab:sat}.}
+\label{fig:saturation}
+\end{figure}
+
+% ==============================================================================================
+\section{Cache v2, regularisation and backbone sweeps (19--26 October)}
+\label{sec:res:sweeps}
+\paragraph{Objective and setup.} After the diagnosis, the first fix was cache v2 (0.7~mm pixels, 2~mm slices, raised clip ceiling). Image-only ViT runs (MAE, RGB input, one seed) were then used in three sweeps (13 runs) to test regularisation, the number of trained blocks, early-phase-only inputs, other backbones and I-SPY-only training; each sweep was compared with its baseline by a paired bootstrap. Validation \auc\ with its confidence interval of about $\pm0.08$ is the only metric, and sweeps were run by a team member in the shared repository.
+
+\begin{table}[t]
+\centering
+\caption{Image-only sweeps on cache v2 (validation \auc, one seed). Sweep 1 and 2: 177 patients; sweep 3: 132 I-SPY patients. None of the paired differences from the sweep baseline is significant.}
+\label{tab:sweeps}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}llc|llc@{}}
+\toprule
+\multicolumn{3}{c|}{\textbf{Sweep 1 (MAE, RGB)}} & \multicolumn{3}{c}{\textbf{Sweeps 2 and 3}}\\
+\textbf{Run} & \textbf{Change} & \textbf{AUC} & \textbf{Run} & \textbf{Change} & \textbf{AUC}\\
+\midrule
+base & -- & 0.559 & mae\_early & early phase only, 2 blocks & 0.564\\
+frozen & linear probe & 0.515 & dinov2\_early & DINOv2-B/14, 2 blocks & 0.608\\
+blocks\_2 & 2 blocks trained & \textbf{0.579} & resnet18\_early & ResNet-18 & \textbf{0.626}$^{\dagger}$\\
+min\_area\_0.1 & skip empty slices & 0.568 & ispy & I-SPY-only training & 0.623\\
+strong\_aug & stronger augmentation & 0.555 & ispy\_dropout\_0.5 & + dropout 0.5 & 0.648\\
+dropout\_0.5 & dropout 0.5, wd 0.1 & 0.558 & ispy\_droppath\_0.2 & + stochastic depth & 0.625\\
+supervised & ImageNet-supervised ViT & 0.538 & ispy\_both & + both & 0.623\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\smallskip
+\footnotesize{$^{\dagger}$A single-epoch spike; the epoch-to-epoch level of this run is about 0.57.}
+\end{table}
+
+\paragraph{Results.} Cache v2 fixed the ``not learning'' problem (B3 on v2: validation 0.559, training \auc\ 0.87, prediction SD 0.21; the paired improvement over v1 is $+0.029$, CI $-0.08$ to $+0.14$) but the model now overfitted (training \auc\ 0.87 versus 0.56). None of the 13 runs of the sweeps changed the result significantly (Table~\ref{tab:sweeps}). DINOv2 and ResNet-18 looked better than MAE but were at chance on Duke (0.44--0.48) and 0.63--0.69 on I-SPY. In the I-SPY-only sweep the four runs were nearly the same model (prediction correlation 0.87--0.98) and all peaked at epoch 11 and then declined, so epoch-averaged values (0.59--0.61) are more honest than the peak. A quick analysis on the 132 I-SPY validation patients showed that an unweighted rank average of the image model (dropout run) and the subtype lookup reached 0.697 versus 0.648 for the lookup, and the image model's AUC \emph{within} subtypes was 0.73 (HR+/HER2$-$, 9 positives), 0.62 (HER2+) and 0.59 (TN); this was the first hint that the image ranks patients within subtypes, but no significance test was run and the subgroups are small.
+
+\paragraph{Interpretation and decision.} Four sweeps put image-only \auc\ at 0.60--0.65 whatever was changed; tuning regularisation on its own was stopped, and tuning by Optuna on the validation set was rejected (after $\sim$50 trials the best validation \auc\ is about 0.05 too high by chance). Models were from then on ranked by cross-validated \auc\ on the training patients.
+
+% ==============================================================================================
+\section{Radiomics and ComBat baselines (28 October)}
+\label{sec:res:radiomics}
+\paragraph{Objective and setup.} Test, without deep learning, whether hand-crafted features carry signal, and whether ComBat helps. Twenty-nine features per patient (shape, enhancement kinetics, enhancement texture and a 5~mm peritumoral ring) were extracted from the cache for all 2\,068 patients (no errors); the Duke region was the box voxels enhancing by at least 70\% (913 of 914 patients). Fourteen protocol batches (cohort $\times$ matrix $\times$ slice thickness $\times$ pixel size; 20--343 training patients each) defined the ComBat batches; logistic regression with $C$ from five-fold cross-validation.
+
+\begin{table}[t]
+\centering
+\caption{Radiomics baselines (validation, 177 patients; the corrected rerun). The paired difference to the lookup is in the last column.}
+\label{tab:rad}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{AUC (95\% CI)} & \textbf{Duke} & \textbf{I-SPY1} & \textbf{I-SPY2} & \textbf{vs lookup ($p$)}\\
+\midrule
+Subtype lookup & 0.662 (0.58--0.74) & 0.717 & 0.674 & 0.638 & --\\
+Radiomics only, ComBat & 0.625 (0.53--0.72) & 0.617 & 0.574 & 0.645 & $-0.037$ (0.57)\\
+Radiomics only, no ComBat & 0.631 (0.54--0.72) & 0.646 & 0.591 & 0.599 & $-0.030$ (0.65)\\
+Radiomics + subtype, ComBat & 0.699 (0.61--0.78) & 0.657 & 0.715 & 0.704 & $+0.037$ (0.22)\\
+Radiomics + subtype, no ComBat & 0.700 (0.62--0.78) & 0.680 & 0.744 & 0.685 & $+0.038$ (0.27)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} As Table~\ref{tab:rad} shows, radiomics alone reached about 0.63, similar to the best image-only network (0.626); with the subtype, 0.70, which was then the best saved validation result but is $+0.04$ over the lookup and not significant. ComBat reduced the predictability of the protocol batch from the features (balanced accuracy 0.379 to 0.111, chance 0.071, with ComBat fitted inside each fold) but did not change the \auc. The largest weights were on the enhancement of the 5~mm peritumoral ring and the tumour-to-ring ratio, on enhancement heterogeneity (entropy, GLCM energy) and on tumour volume, consistent with the published emphasis on peritumoral features \citep{braman2017peri}.
+
+\paragraph{A flaw found and fixed.} The first run of ``radiomics only'' ran ComBat with HR/HER2 as covariates. Because ComBat \emph{preserves} the covariate-explained part of each feature, the harmonised features carried subtype information: HR status became more predictable from the features (\auc\ 0.637$\to$0.668) and the ``radiomics-only'' model scored 0.709, a number that is not a radiomics result. The fix was to use ComBat without covariates for any model not entitled to the subtype. A second flaw (the batch check fitted ComBat on all rows before cross-validating, which pushed the score to 0.032, below chance) was fixed by fitting inside each fold. \textbf{Lesson:} a harmonisation step can leak the very information whose contribution is being tested.
+
+% ==============================================================================================
+\section{Step 4: frozen-feature probe over 74 settings}
+\label{sec:res:step4}
+\paragraph{Objective and setup.} Rank normalisation, crop, pooling and backbone by cross-validated \auc\ of a logistic regression on frozen embeddings (eight central slices), on 1\,098 training patients, with the validation partition as confirmation. 74 settings: MAE and DINOv2 $\times$ nine normalisations $\times$ two crops $\times$ two pooling variants, plus two baselines (cache v1).
+
+\paragraph{Results.} Table~\ref{tab:probe} and Figure~\ref{fig:probe} show a narrow range: frozen-feature CV \auc\ between 0.52 and 0.61, with DINOv2 on the \texttt{sub} normalisation, tumour crop and patch-token pooling the best (0.609); the free \auc\ from the cohort one-hot alone was 0.552, so the best image setting is barely above what the cohort provides. Settings that looked best by cross-validation did not hold on validation (0.582 for the top setting; DINOv2 with \texttt{per\_phase} had a CV of 0.606 with a large standard deviation of 0.077 and a validation \auc\ of 0.530). The \texttt{kinetic} normalisation was not better than simpler ones in the probe.
+
+\begin{table}[t]
+\centering
+\caption{Top frozen-probe settings by cross-validated \auc\ on the training patients.}
+\label{tab:probe}
+\small
+\begin{tabular}{@{}lllccc@{}}
+\toprule
+\textbf{Setting} & & & \textbf{CV AUC} & \textbf{Val AUC (95\% CI)} & \textbf{Within-cohort val}\\
+\midrule
+DINOv2 + \texttt{sub} + tumour crop + GAP & & & \textbf{0.609} & 0.582 (0.49--0.67) & 0.553\\
+MAE + \texttt{sub} + tumour crop + CLS & & & 0.601 & 0.542 & 0.515\\
+Cohort one-hot only (free AUC) & & & 0.552 & 0.544 & 0.500\\
+Hand-crafted kinetic (16 features) & & & 0.531 & 0.615 (0.52--0.71) & 0.611\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{fig_probe_norms.pdf}
+\caption{Best cross-validated \auc\ of the frozen-feature probe by normalisation and backbone (maximum over crop and pooling), with the cohort-only floor.}
+\label{fig:probe}
+\end{figure}
+
+\paragraph{Conclusion.} No normalisation made the frozen features informative; the differences between settings (0.52--0.61) are of the size of the fold-to-fold standard deviation (0.03--0.08). The probe nevertheless provided a principled choice of configuration for fine-tuning.
+
+% ==============================================================================================
+\section{Steps 5, 7 and 8: fine-tuned ViT, regularisation, fusion, statistics and leave-one-cohort-out}
+\label{sec:res:step578}
+\paragraph{Step 5.} The probe's setting for the MAE branch (\texttt{kinetic} normalisation, tumour crop) was fine-tuned with three seeds (validation 0.570, 0.573, 0.578; ensemble 0.574, CI 0.47--0.67; Duke 0.49, I-SPY1 0.50, I-SPY2 0.62; best epochs 8, 4 and 5 of 15, 11 and 12 epochs run; 0.24--0.32 GPU-hours each). Image-only fine-tuning remained near chance.
+
+\paragraph{Step 7: regularisation and fusion.} The best probe setting (DINOv2 + \texttt{sub} + tumour crop) was fine-tuned and regularised: a frozen backbone, two trained blocks, dropout 0.5, stronger augmentation and area-weighted slices gave validation \auc\ of 0.606--0.621 with training \auc\ of 0.66--0.92 (a large gap whenever the backbone was trained). Fusion with the clinical variables (DINOv2 encoder, F2-style attention, three seeds) reached 0.682, 0.690 and 0.703 (ensemble 0.707, CI 0.620--0.793), \textbf{paired against B1 $+0.054$ (DeLong CI $+0.009$ to $+0.099$, $p=0.019$)}, which was the first validation result that appeared to show that the image adds to clinical data. Two cautions apply. In seeds~0 and~1 the best epoch was epoch~0, when the encoder is frozen and the model is essentially a clinical model, and the best epoch was selected on validation \auc, so the three-seed ensemble value is optimistic. And this result was not supported by the later cross-validated analyses (Sections~\ref{sec:res:step13}--\ref{sec:res:step1415}).
+
+\paragraph{Step 8: statistics, calibration and leave-one-cohort-out.} Table~\ref{tab:step8} places the ViT-only and fusion models next to the clinical baselines on the validation patients and in a leave-one-cohort-out experiment (train on two cohorts, test on all labelled training and validation patients of the third). The image-only ViT was near chance on every held-out cohort (0.59--0.61), whereas B1 reached 0.66--0.77, and the fusion model was statistically indistinguishable from B1 on each held-out cohort (differences $+0.011$, $+0.014$, $-0.017$ for I-SPY1, I-SPY2 and Duke, all within the overlapping intervals). The image-only models were also poorly calibrated (ECE 0.063--0.174 versus 0.039--0.041 for the clinical models, Figure~\ref{fig:calib8}).
+
+\begin{table}[t]
+\centering
+\caption{Step 8. Left: validation \auc\ with paired DeLong test against B1 where available. Right: leave-one-cohort-out \auc\ (95\% CI) on the held-out cohort (I-SPY1 $n=137$, I-SPY2 $n=883$, Duke $n=255$ labelled train and validation patients).}
+\label{tab:step8}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}lccc|lccc@{}}
+\toprule
+\textbf{Model} & \textbf{Val AUC} & \textbf{ECE} & \textbf{vs B1 ($p$)} & \textbf{Model (LOCO)} & \textbf{I-SPY1} & \textbf{I-SPY2} & \textbf{Duke}\\
+\midrule
+B1 clinical + size & 0.653 & 0.041 & -- & B1 LR & 0.769 & 0.664 & 0.703\\
+B0 clinical & 0.639 & 0.039 & $-0.014$ (0.44) & ViT only (ours) & 0.614 & 0.589 & 0.594\\
+B3 ViT, old pipeline & 0.530 & 0.063 & $-0.122$ (0.07) & Fusion (ours) & 0.780 & 0.678 & 0.686\\
+B3 ViT, cache v2 & 0.559 & 0.174 & $-0.093$ (0.12) & & (0.69--0.87) & (0.64--0.72) & (0.61--0.77)\\
+ViT only, step 5 & 0.574 & 0.107 & $-0.079$ (0.18) & & & &\\
+F2 fusion (old) & 0.690 & 0.080 & $+0.038$ (0.21) & & & &\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{step8_calibration.png}
+\caption{Reliability diagrams on the validation patients (from step 8). Left: clinical models and the old F2 fusion model (ECE 0.04--0.08). Right: image-only ViT models, which are poorly calibrated (ECE 0.06--0.17) with non-monotone curves.}
+\label{fig:calib8}
+\end{figure}
+
+\paragraph{Interpretation.} Up to this point, three consistent observations: the image-only signal is weak and unstable; the fusion models track the clinical baseline; and the one significant validation difference (step 7) rests on a selected epoch and a frozen encoder. This led the project to a more rigorous evaluation (repeated nested cross-validation) before building anything larger.

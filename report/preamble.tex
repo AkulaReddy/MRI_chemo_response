@@ -1,0 +1,121 @@
+% ============================================================================================
+%  Preamble: AI for Healthcare project report (IIIT Hyderabad), condensed version.
+%  A double-rule page border is drawn on EVERY page (title page included) with eso-pic + TikZ. The text block
+%  starts 21 mm from the page edge and the border sits 9-11.2 mm from it, so all content stays inside.
+%  (The 103-page long version of the report is kept in ../full_version/.)
+% ============================================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newpxtext}
+\renewcommand{\sfdefault}{qhv}         % TeX Gyre Heros for headings, captions and headers
+\renewcommand{\ttdefault}{lmtt}        % Latin Modern typewriter for identifiers
+\usepackage{microtype}
+\usepackage[a4paper,left=21mm,right=21mm,top=27mm,bottom=26mm,headheight=22pt,headsep=4mm,footskip=9mm]{geometry}
+
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,makecell,array,tabularx,colortbl}
+\usepackage{enumitem,adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage{eso-pic}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[font={footnotesize,sf},labelfont={bf,color=navy},labelsep=period,format=hang,margin=0pt,skip=4pt]{caption}
+\usepackage{subcaption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy,bookmarksnumbered=true,pdfborder={0 0 0}]{hyperref}
+\usepackage{xurl}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% ------------------------------------------------------------------------------ palette (restrained)
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{steel}{HTML}{4A6FA5}
+\definecolor{mist}{HTML}{EEF2F7}
+\definecolor{ink}{HTML}{222222}
+\definecolor{slate}{HTML}{5F6B7A}
+\definecolor{rust}{HTML}{A4492A}
+
+% ------------------------------------------------------------------------------ page border on every page
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \begin{tikzpicture}[overlay]
+      \draw[line width=1.3pt,color=navy] (9mm,9mm) rectangle (\paperwidth-9mm,\paperheight-9mm);
+      \draw[line width=0.35pt,color=navy!70] (11.2mm,11.2mm) rectangle (\paperwidth-11.2mm,\paperheight-11.2mm);
+    \end{tikzpicture}}}
+
+% ------------------------------------------------------------------------------ headers and footers
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navy!60}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\sffamily\color{slate} AI for Healthcare}
+\fancyhead[R]{\footnotesize\sffamily\color{slate}\nouppercase{\rightmark}}
+\fancyfoot[C]{\footnotesize\sffamily\color{slate}\thepage}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\footnotesize\sffamily\color{slate}\thepage}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\ \ #1}}
+
+% ------------------------------------------------------------------------------ headings
+\titleformat{\section}{\large\sffamily\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\sffamily\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+\titleformat{\paragraph}[runin]{\normalsize\sffamily\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{3pt plus 1pt}{0.5em}
+\setcounter{secnumdepth}{2}
+
+% ------------------------------------------------------------------------------ typography and floats
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{0pt plus 0.5pt}
+\linespread{1.03}
+\setlength{\emergencystretch}{3em}
+\hbadness=2000
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt,leftmargin=1.5em}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 3pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.1}
+\captionsetup[table]{position=above,skip=3pt}
+\captionsetup[figure]{position=below}
+\graphicspath{{figures/generated/}{figures/project/}}
+\setlength{\tabcolsep}{4pt}
+\setlength{\bibsep}{1.5pt}
+\renewcommand{\bibfont}{\footnotesize}
+
+% ------------------------------------------------------------------------------ macros
+\newcommand{\pcr}{pCR}
+\newcommand{\auc}{AUC}
+\newcommand{\auprc}{AUPRC}
+\newcommand{\oof}{OOF}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\file}[1]{\texttt{\detokenize{#1}}}
+
+% a shaded box that never exceeds the text width
+\newsavebox{\keyboxbox}
+\newenvironment{keybox}[1][Key point]{%
+  \par\addvspace{4pt}\noindent
+  \begin{lrbox}{\keyboxbox}\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}%
+  \small\color{ink}\textsf{\textbf{\color{navy}#1.}}\ \ignorespaces}%
+  {\end{minipage}\end{lrbox}\noindent\colorbox{mist}{\usebox{\keyboxbox}}\par\addvspace{4pt}}
+
+\tikzset{
+  box/.style={draw=navy,fill=mist,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm,text width=2.5cm},
+  boxw/.style={draw=navy,fill=white,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm},
+  hl/.style={draw=rust,fill=rust!8,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm},
+  note/.style={font=\sffamily\scriptsize,color=slate,align=center},
+  arr/.style={-{Stealth[length=2mm,width=1.6mm]},thick,color=navy!75},
+  darr/.style={-{Stealth[length=2mm,width=1.6mm]},thick,dashed,color=slate},
+}
+
+\hypersetup{pdftitle={AI for Healthcare: predicting response to neoadjuvant chemotherapy from pre-treatment breast DCE-MRI},
+  pdfauthor={Chinta Phani Rama Vaibhav; Saineni Rohit Rao},pdfsubject={Project report, IIIT Hyderabad}}

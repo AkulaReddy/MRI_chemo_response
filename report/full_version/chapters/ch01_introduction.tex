@@ -1,0 +1,93 @@
+\chapter{Introduction and Clinical Background}
+\label{ch:intro}
+
+\section{Artificial intelligence in healthcare: promise and the problem of trust}
+Medical imaging has been one of the most active application areas of machine learning in healthcare, because images are abundant, digitised and, for many questions, only partially exploited by the qualitative read of a radiologist. Quantitative approaches, from hand-crafted ``radiomic'' feature panels to deep neural networks, extract measurable patterns from images and relate them to diagnosis, prognosis or treatment response. The same properties that make these methods attractive also make them fragile. Models are trained on a few hundred to a few thousand patients, acquired on heterogeneous scanners and protocols, with labels that are costly and noisy; reported performance is frequently estimated on data from the same source as the training set and may not survive a change of hospital. Reporting guidance such as TRIPOD+AI \citep{collins2024tripodai} and critical work on calibration \citep{vancalster2019calibration} therefore stress that a clinical prediction model must be judged not only by its discrimination but also by its calibration, its behaviour in subgroups, its robustness to data quality and its transparency about uncertainty.
+
+This report documents a project carried out in the \emph{AI for Healthcare} course at IIIT Hyderabad. The scientific question is narrow, but we have deliberately treated it with the full set of safeguards listed above: \emph{can the pre-treatment breast DCE-MRI help to predict whether a patient will achieve a pathological complete response to neoadjuvant chemotherapy, beyond what routine clinical data already tell us?} A large part of the project's value lies in how carefully this question could be answered with the public data available, and in what the answer turned out to be.
+
+\section{Neoadjuvant chemotherapy and pathological complete response}
+\label{sec:intro:pcr}
+In neoadjuvant (pre-operative) chemotherapy (NAC), systemic treatment is given before surgery to shrink the tumour, to allow breast-conserving surgery where it would otherwise not be possible and to observe the tumour's sensitivity to the regimen in vivo. The surgical specimen is then examined by a pathologist. \emph{Pathological complete response} (\pcr) denotes the absence of residual invasive cancer in the breast and, in the commonly used strict definitions, in the axillary lymph nodes (ypT0/is ypN0 or ypT0 ypN0). The pooled analysis of 12 international trials and 11\,955 patients by \citet{cortazar2014pcr} found that eradication of tumour from both breast and nodes was associated with markedly better event-free survival (hazard ratio 0.44 for ypT0 ypN0) and overall survival (0.36), most strongly in triple-negative and HER2-positive disease. The same analysis could not validate \pcr\ as a surrogate end point at the level of whole trials, which is a reminder that \pcr\ is an informative \emph{patient-level} marker of benefit rather than a replacement for survival data.
+
+The probability of \pcr\ depends strongly on the tumour subtype defined by hormone-receptor (HR) and HER2 status. A meta-analysis by \citet{houssami2012subtype} reported an independent association between subtype and \pcr, with triple-negative (TN) and HER2-positive/HR-negative tumours showing the highest odds. The labelled patients of the dataset analysed here show the same gradient (Chapter~\ref{ch:data}): \pcr\ rates of 14.5\% in HR+/HER2$-$, 43.2\% in HER2+ and 36.9\% in TN tumours, and 29.5\% overall. This gradient is central to the project, because it defines the baseline against which any imaging contribution has to be measured (Section~\ref{sec:intro:problem}).
+
+\section{Why predict \pcr\ before or early during treatment?}
+Response is currently observed only at the end of treatment. A reliable early prediction could, in principle, support several decisions: avoiding the toxicity of ineffective regimens by switching early, considering de-escalation of therapy or even of surgery in patients very likely to respond, and selecting patients for trials of treatment escalation. These uses place different demands on a model. De-escalation requires a high specificity for ``responder'' calls, since a false ``responder'' prediction could lead to under-treatment; early identification of non-responders for a switch of regimen requires a high sensitivity for ``non-responder'' calls. A pre-treatment prediction can additionally inform the choice of the initial regimen. In all cases the output must be a well-calibrated probability and not merely a ranking, and its limits must be known. We return to these operating points in Chapters~\ref{ch:results} and~\ref{ch:discussion}.
+
+\paragraph{Scope relative to the clinical partner's question.}
+The problem statement we started from (MNJ Institute of Oncology, project \#11, ``MRI-based assessment of chemo response'') is, in its natural form, a \emph{paired} problem: given a baseline scan and a scan after chemotherapy, is there residual disease? In our planning documents we called this ``Stage~2'' and the baseline-only problem ``Stage~1''. Public paired data exist (I-SPY1, I-SPY2 and ACRIN-6698 at The Cancer Imaging Archive), and we verified that roughly 1\,020--1\,040 labelled pairs could be assembled (Section~\ref{sec:data:considered}), but converting raw DICOM series and selecting the correct dynamic series would have exceeded the available time. Decision D-019 (Chapter~\ref{ch:decisions}) therefore made Stage~1 the whole project and Stage~2 documented future work. \emph{Every result in this report concerns the prediction of response from the pre-treatment scan; none of it assesses a post-chemotherapy image.}
+
+\section{Medical imaging for treatment-response assessment}
+Clinical examination and conventional imaging measure tumour size, but functional changes can precede morphological shrinkage. In the ACRIN~6657/I-SPY~TRIAL, MRI tumour volume measured during treatment predicted \pcr\ and residual cancer burden better than clinical size \citep{hylton2012mri}, and the \emph{functional tumour volume} (FTV), the volume of voxels whose enhancement exceeds a threshold, predicted recurrence-free survival \citep{hylton2016ftv}. These studies concern changes during therapy. Whether the \emph{baseline} image alone is informative beyond clinical data is the more demanding question, and it is the one addressed here.
+
+\subsection{Dynamic contrast-enhanced MRI}
+\label{sec:intro:dce}
+In DCE-MRI a T1-weighted volume is acquired before and repeatedly after the intravenous injection of a gadolinium-based contrast agent. Malignant tumours are typically hypervascular with leaky vessels, so they enhance early (wash-in); later they may continue to enhance (\emph{persistent}), level off (\emph{plateau}) or lose signal (\emph{washout}). The time-signal course has long been used to characterise lesions \citep{kuhl1999dynamic}. With a pre-contrast signal $S_0$, an early post-contrast signal $S_e$ and a late post-contrast signal $S_l$ at a given voxel, two standard summaries are
+\begin{align}
+  \mathrm{PE} &= \frac{S_e - S_0}{S_0}, &
+  \mathrm{SER} &= \frac{S_e - S_0}{S_l - S_0}, \label{eq:pe-ser}
+\end{align}
+the percent enhancement and the signal enhancement ratio; a high SER indicates washout and a low SER persistent enhancement. The I-SPY trials define FTV from voxels exceeding a PE threshold; we reuse this idea for the tumour region of interest (Chapter~\ref{ch:methods}). Figure~\ref{fig:dce-schematic} sketches the three kinetic patterns and the three phases that BreastDCEDL provides for every patient.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\footnotesize]
+  \begin{scope}
+    \draw[->,thick,color=slate] (0,0) -- (7.2,0) node[below left] {time after injection};
+    \draw[->,thick,color=slate] (0,0) -- (0,3.7) node[left,align=right] {signal\\intensity};
+    % curves: persistent, plateau, washout
+    \draw[thick,color=steel] (0.6,0.5) .. controls (1.0,2.0) and (2.2,2.5) .. (3.4,2.7) -- (6.6,3.35);
+    \draw[thick,color=navy] (0.6,0.5) .. controls (1.0,2.2) and (2.0,2.9) .. (3.4,3.0) -- (6.6,3.0);
+    \draw[thick,color=rust] (0.6,0.5) .. controls (1.0,2.6) and (2.0,3.4) .. (2.6,3.45) .. controls (3.6,3.2) and (5,2.6) .. (6.6,2.2);
+    \node[color=steel,anchor=west] at (6.7,3.35) {persistent};
+    \node[color=navy,anchor=west] at (6.7,3.0) {plateau};
+    \node[color=rust,anchor=west] at (6.7,2.2) {washout};
+    % phases
+    \foreach \x/\l in {0.25/pre,1.8/early,5.2/late} {
+      \draw[dashed,color=slate!70] (\x,0) -- (\x,3.8);
+      \node[below,color=ink,font=\sffamily\scriptsize] at (\x,-0.02) {\l};
+    }
+    \node[font=\sffamily\scriptsize,color=slate,align=center] at (3.5,-0.7) {three phases per patient in BreastDCEDL: R = pre, G = early post, B = late post};
+  \end{scope}
+\end{tikzpicture}
+\caption{Schematic (not patient data) of the three kinetic patterns of a voxel in DCE-MRI and of the three acquisition phases supplied per patient by the dataset used in this project. The signal enhancement ratio in Eq.~\eqref{eq:pe-ser} distinguishes washout (high) from persistent enhancement (low).}
+\label{fig:dce-schematic}
+\end{figure}
+
+\subsection{Strengths and weaknesses of DCE-MRI for pre-treatment prediction}
+DCE-MRI is the most sensitive imaging test for breast cancer extent and is the routine imaging in the I-SPY trials. Its weaknesses for a learning-based pipeline are, however, considerable: signal intensities are in arbitrary scanner units; the pixel size, slice thickness, number and timing of dynamic phases, field strength and coil differ between sites; background parenchymal enhancement and tumour heterogeneity add variability; and the segmentation of the lesion, on which many features depend, is itself uncertain. A large share of this report is devoted to measuring how much of the apparent image signal in our experiments is real tumour information and how much is a trace of the acquisition (Chapters~\ref{ch:data} and~\ref{ch:results}).
+
+\section{Problem formulation}
+\label{sec:intro:problem}
+Let each patient $i$ have a set of three co-registered 3D volumes $\mathbf{I}_i=(I_i^{\mathrm{pre}},I_i^{\mathrm{early}},I_i^{\mathrm{late}})$, a tumour region (a voxel mask for I-SPY patients and a bounding box for Duke patients), a vector of clinical variables $\mathbf{c}_i$ (age, menopausal status, race, HR status, HER2 status) and a binary label $y_i\in\{0,1\}$ with $y_i=1$ for \pcr. The goal is a function
+\begin{equation}
+  \hat p_i = f(\mathbf{I}_i,\mathbf{c}_i) \approx \Pr(y_i = 1 \mid \mathbf{I}_i,\mathbf{c}_i),
+\end{equation}
+that is \emph{discriminative} (high \auc), \emph{calibrated} ($\hat p=0.3$ should correspond to about 30\% observed \pcr) and \emph{robust}. A naive formulation would compare $f$ only with chance. Because $\hat p$ is already strongly determined by the receptor subtype $s(\mathbf{c}_i)\in\{\text{HR+/HER2$-$, HER2+, TN}\}$, we define the reference predictor
+\begin{equation}
+  g_{\mathrm{subtype}}(\mathbf{c}_i) = \frac{1}{|\mathcal{T}_s|}\sum_{j\in\mathcal{T}_s} y_j, \qquad \mathcal{T}_s=\{j\in\text{train}: s(\mathbf{c}_j)=s(\mathbf{c}_i)\},
+\end{equation}
+the \emph{subtype lookup}: each patient is assigned the training \pcr\ rate of their subtype (0.141, 0.427 and 0.379 for HR+/HER2$-$, HER2+ and TN in our training partition). The lookup uses three numbers, yet achieves a validation \auc\ of 0.662. The central scientific question is therefore stated as two hypotheses.
+
+\begin{keybox}[Hypotheses]
+\textbf{H1.} A model that uses the pre-treatment image in addition to clinical data discriminates better than the best model that uses clinical data (and tumour size) alone.\\
+\textbf{H2.} Training the image encoder and the clinical branch jointly (end-to-end fusion) is better than using image-derived scores as inputs of a separate clinical model (stacking).
+\end{keybox}
+
+\paragraph{Evaluation targets.} The primary metric is the area under the ROC curve (\auc), computed on out-of-fold predictions for all training patients and confirmed on a separate validation partition; secondary metrics are the area under the precision--recall curve, the Brier score, the expected calibration error, and sensitivity, specificity and predictive values at operating points fixed on the training data (Chapter~\ref{ch:methods}). Because the prevalence of \pcr\ is about 30\%, the chance level of the precision--recall curve is about 0.30 and not 0.5.
+
+\section{Contributions and organisation of this report}
+The contributions of the project are, in decreasing order of the confidence we place in them:
+\begin{enumerate}[label=\arabic*.]
+  \item a \textbf{carefully controlled evaluation} of whether pre-treatment DCE-MRI adds to clinical data on the BreastDCEDL cohorts, using repeated nested cross-validation on 1\,098 patients and paired tests, which shows that the image-only signal is weak (out-of-fold \auc\ 0.53--0.62) and that the image's increment over clinical data is at best small ($+0.016$) and not robust across designs;
+  \item a \textbf{catalogue of tested ideas and their outcomes}, including normalisation, peritumoral and habitat features, harmonisation, attention over slices, self-supervised 3D pretraining, domain-adversarial residual learning and a reproduction of the original dataset paper's pipeline, each compared with exactly the alternative it replaces;
+  \item the \textbf{diagnosis and repair of several input and implementation defects} that had made early deep models fail (saturated tumour intensities, fields of view varying from 70 to 315~mm, a shearing augmentation, a leaking harmonisation covariate);
+  \item an \textbf{audit framework} for fairness, robustness, out-of-distribution behaviour and uncertainty, run in a reduced scope on the final clinical-plus-volume model;
+  \item a \textbf{reproducible code base} with a frozen split, automated tests (89 test functions in 21 test modules) and one notebook per pipeline step.
+\end{enumerate}
+We do not claim a clinically deployable model; our results do not support such a claim.
+
+The remainder of the report is organised as follows. Chapter~\ref{ch:lit} reviews the literature and states the scientific gap. Chapter~\ref{ch:data} describes the datasets and the data quality problems we found. Chapter~\ref{ch:methods} presents the methodology component by component, and Chapter~\ref{ch:impl} the implementation. Chapter~\ref{ch:results} reports all experiments, successful or not, in chronological order. Chapter~\ref{ch:decisions} collects the decisions and challenges with their technical reasoning. Chapters~\ref{ch:discussion}, \ref{ch:future} and~\ref{ch:conclusion} discuss limitations, future work and conclusions. The appendices contain an evidence ledger that separates results obtained from real data from components that were only tested on synthetic data, and a list of discrepancies we found between our own documentation and the experimental outputs.
+
+\paragraph{A note on evidence labels.} Throughout, we mark the status of a component where it could be ambiguous: \tagrun\ means that the component was executed on the real data and its outputs were available for this report; \tagsyn\ means that it was implemented and verified by automated tests on synthetic data only; \tagplan\ means that it is a proposal for future work; and \tagdisc\ means that it was discussed but not implemented.

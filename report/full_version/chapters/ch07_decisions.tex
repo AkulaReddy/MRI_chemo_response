@@ -1,0 +1,127 @@
+\chapter{Decisions, Challenges and Technical Reasoning}
+\label{ch:decisions}
+
+This chapter reconstructs the research journey from our planning documents, the decisions log (entries D-001 to D-022, written on 8~October, with later entries recorded in the ideas log and the step documents), the git history and the run outputs. Where a decision is recorded in the decisions log we cite its identifier; later decisions that were taken in discussion with the instructors or after seeing results are labelled L-1, L-2, \ldots\ by us.
+
+\section{Chronology of the project}
+Table~\ref{tab:timeline} gives the chronological progression. The most important turning points were the failure of the first image-only model (9~October), the diagnosis of input defects (14--19~October), the move from validation-based to cross-validation-based selection (late October) and the realisation, from steps 11--13, that the limit lies in the information content of the data rather than in the architecture.
+
+\begin{table}[t]
+\centering
+\caption{Chronology of the project (dates from the logs, run identifiers, results files and the git history).}
+\label{tab:timeline}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Date (2026)} & \textbf{Event and consequence}\\
+\midrule
+8 Oct & Data availability verified; single implementation plan; decisions D-001--D-022; five-week schedule, three-person split, downloads inside Kaggle.\\
+9 Oct & First full cache build (failures from box offsets, fixed in d1.1--d1.3); first image-only ViT (0.530), F1 (0.678) and F2 (0.690) runs.\\
+11 Oct & Clinical baselines B0/B1 and the subtype lookup.\\
+14 Oct & Shearing augmentation found in the exploratory figure (d1.4); EDA notebook.\\
+18--19 Oct & Diagnosis of B3's failure (saturation, field of view, edge slices); pipeline of steps 0--5; cache v2; sweeps; probe; steps 5, 7, 8 run.\\
+26--28 Oct & Ideas log; instructors' suggestions (ComBat, 2D/3D/temporal features, per-slice normalisation, native slices, domain adaptation, GANs); radiomics + ComBat; steps 9 and 10.\\
+4 Nov & Steps 11, 12, 13: repeated nested CV, slice transformer, SimCLR 3D and stacking.\\
+11 Nov & Step 15: kinetic-map encoder with FiLM.\\
+18 Nov & Step 14: clinical-offset residual 3D CNN.\\
+20 Nov & Step 16: the dataset paper's pipeline.\\
+1 Dec & Steps 17--18 (reduced scope); repository restructured for submission.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Decision records}
+\label{sec:dec:records}
+\subsection{Decisions taken at planning time}
+The decisions of Table~\ref{tab:dec-plan} were made on 8~October after verifying the data sources. Each is stated with its context, the alternatives and the reasoning, and with the outcome as we now know it.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.1\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.32\linewidth}>{\raggedright\arraybackslash}p{0.24\linewidth}@{}}
+\caption{Planning-time decisions (from the project's decisions log).}\label{tab:dec-plan}\\
+\toprule
+\textbf{ID} & \textbf{Decision and alternatives} & \textbf{Reasoning} & \textbf{Outcome}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Decision and alternatives} & \textbf{Reasoning} & \textbf{Outcome}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+D-001 & One plan document; earlier draft plans deleted. & The drafts contained wrong facts (dataset size, ``I-SPY2 missing'', split counts, what the 0.85 means). & Facts corrected in a data-availability file that overrides the plan.\\
+D-002 / D-019 & Stage 1 (pre-treatment) is the whole project; Stage 2 (paired) is future work. Alternative: gated Stage 2 extension. & Raw DICOM conversion, series selection and post-chemo localisation exceed the schedule; Stage 1 has preprocessed data and published numbers. & Stage 2 documented only (about 1\,020--1\,040 labelled pairs verified).\\
+D-003 & Canonical split = Zenodo CSV, frozen with md5. Alternatives: the two GitHub CSVs; reproducing the paper's split. & The CSVs disagree on 19 Duke labels and split membership; the paper's test set matches none; Nishizawa's folds are unpublished. & Used throughout; published AUCs are context only.\\
+D-004 & Re-run every baseline on our split; quote published AUCs only as ``reported''. & Splits differ; the 0.85 uses non-imaging features. & Done for clinical, ViT and the paper pipeline; the Nishizawa baseline was not run.\\
+D-005 & One image source per stage (Zenodo crops for training; full FOV only for localisation). & Mixing sources (MAMA-MIA is resampled and z-scored) would make the source a confounder correlated with cohort. & Localisation not built, so this was moot.\\
+D-006 & Test partition touched once, after freezing. & 176 patients, 53 \pcr+: repeated peeking would overfit it. & The test set was never read; no final evaluation exists.\\
+D-007 & Benchmark = clinical + tumour size, not 0.85. & The 0.85 uses MammaPrint, 13 treatment-arm indicators and ground-truth volumes; clinical-only equalled fused externally in Nishizawa et al. & Correct in hindsight: the clinical baseline proved hard to beat.\\
+D-008 & Clinical inputs: HR, HER2, age, race, menopause, box volume; no treatment arm or MammaPrint. & Inputs must exist for every cohort and at MNJ. & Treatment arm/MammaPrint are not even in the public CSV.\\
+D-009 & Build RGB slices ourselves, explicit byte conversion; do not reuse the authors' inference code. & Their \texttt{Image.fromarray} on floats yields noise under Pillow $\leq10$ (correlation $-0.01$); their shipped predictions are at chance. & Own builder with a test; the defect was avoided.\\
+D-010 & ViT-B/16 from \texttt{vit-mae-base}; supervised backbone as an ablation. & Same initialisation as the reference model. & Supervised ViT did not help (0.538 vs 0.559); DINOv2 and ResNet later tried.\\
+D-011 & Localisation with the MAMA-MIA nnU-Net on leakage-free patients; own nnU-Net as a stretch. & Weights were probably trained on many of our test patients. & Not implemented.\\
+D-012 & Self-supervised pretraining only on train + validation images. & Pretraining on test images would be transductive. & Applied in step 13--15.\\
+D-013 & Auxiliary HR/HER2 heads read the image embedding \emph{before} fusion. & After fusion the task is trivial. & Aux heads later \emph{hurt} (step 12).\\
+D-016 & Patient-level metrics; bootstrap CI, AUPRC, sens/PPV at 90\% specificity, Brier, ECE, per-cohort/subtype, paired DeLong; thresholds on validation. & Test set small; published reports often omit intervals. & Extended to OOF-based thresholds, fairness and robustness.\\
+D-020 & Train on Kaggle; download inside Kaggle; laptop for code and tests. & Laptop GPU 40--70$\times$ slower; Zenodo $\sim$13~KB/s locally. & Worked; Kaggle quotas shaped the compute budget.\\
+D-021 / D-022 & Three-person split with a single code owner; parallel tracks from day 1. & Three accounts give $\sim$90 GPU-h/week; F2 need not wait for B3. & The final team was two participants; the shared code base remained.\\
+\end{longtable}}
+
+\subsection{Decisions taken during the project}
+The decisions of Table~\ref{tab:dec-later} were taken in response to results or in discussion; they are the ones that most changed the methodology.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.07\linewidth}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}p{0.2\linewidth}@{}}
+\caption{Decisions taken during the project.}\label{tab:dec-later}\\
+\toprule
+\textbf{ID} & \textbf{Context and alternatives} & \textbf{Technical reasoning} & \textbf{Outcome}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Context and alternatives} & \textbf{Technical reasoning} & \textbf{Outcome}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+L-1 & B3 did not learn. Alternatives: change optimiser or loss; or fix the input. & Training loss at the constant-prediction level indicates an input problem; measurement showed saturation, scale and edge slices (Section~\ref{sec:res:step3}). & Normalisations, tumour crops, mid slices, new backbones.\\
+L-2 & Resample to 0.7~mm and 2~mm (cache v2). The instructors suggested keeping native slices and normalising only intensity. Alternative: no resampling. & In-plane resampling fixed a measured $\sim$4.5-fold scale variation and is standard (nnU-Net, IBSI); $z$ resampling creates blended slices for thick-slice scans and was never tested. & In-plane kept; native-slice cache v3 implemented, ablation not run.\\
+L-3 & Selection on the 177-patient validation set vs.\ cross-validation. Alternative: Optuna on validation. & A single validation \auc\ has CI $\pm0.08$; after $\sim$50 trials the maximum is inflated by $\sim$0.05. & Rank by CV on 1\,098 patients; validation only confirms; later by repeated nested CV.\\
+L-4 & Make the subtype lookup an explicit baseline. & Subtype explains most of the signal; ``beats chance'' is the wrong bar. & Every paired test uses it.\\
+L-5 & ComBat batch: cohort vs.\ protocol; covariates. & Resolution identifies the protocol; raw combinations are too small to estimate; covariates must not carry the outcome. & 14 protocol batches; no covariates for image-only models.\\
+L-6 & ``Normalise each slice separately'' (instructors). Alternatives: per-slice per-phase windows; per-slice shared window. & Per-phase windows erase the enhancement; the shared window is the meaningful interpretation. & Shared window implemented; literal reading as ablation; no gain; interpretation not confirmed with the instructors.\\
+L-7 & N4 + Ny\'ul on radiomics only. & N4 may hurt deep models on BreastDCEDL; PE/SER are ratios and unaffected. & It hurt the radiomics ($-0.053$) and was dropped.\\
+L-8 & One tumour-ROI rule for all cohorts. & A cohort-specific ROI leaks the cohort. & PE$\geq$0.7, cleaned; Dice 0.486 vs.\ 0.492.\\
+L-9 & Frozen DINOv2 + slice transformer instead of fine-tuning. & Fine-tuning barely learned and cost roughly 10 GPU-minutes per run; few trainable parameters resist overfitting. & MST gave no gain over averaging.\\
+L-10 & SimCLR on all train and validation volumes incl.\ unlabelled Duke. & Labels are scarce, Duke is the failing cohort, unlabelled images are free. & Only 3D encoder with a positive effect.\\
+L-11 & Stacking instead of one large model. & Each image model trained once; small, explainable level-2; one paired test per input. & Main source of the $+0.016$ result.\\
+L-12 & Residual learning on a clinical offset, adversarial protocol head. & Networks waste capacity on subtype; protocol appearance is a shortcut. & $+0.010$, not significant.\\
+L-13 & Reproduce the dataset paper's pipeline (step 16). & The 0.94 is a 5-positive subgroup; clarify what the ViT adds. & ViT adds nothing beyond clinical + size.\\
+L-14 & Audit existing models (steps 17--18) instead of training a bigger one. & Five architectures gave the same ceiling; a larger model could not answer the trust questions. & Run in reduced scope (clinical model).\\
+L-15 & Deferred ideas: GAN harmonisation, DINOv3, hyperparameter search by Optuna. & GANs can erase subtle texture and are hard to train at $n\approx1\,000$; DINOv3 needs a gated licence token. & Not implemented.\\
+L-16 & Use all leftover tumour slices as extra data points. & Slices of a patient are near-duplicates with one label; the patient count limits learning. & Rejected; random bags redrawn every epoch use all slices anyway.\\
+\end{longtable}}
+
+\section{Experiments that were discontinued or not completed}
+\begin{itemize}
+  \item \textbf{Regularisation tuning of the image-only ViT} (13 runs, three sweeps) was stopped when it became clear that every variant gave 0.60--0.65 (Section~\ref{sec:res:sweeps}).
+  \item \textbf{Fine-tuning DINOv2 end to end} was abandoned for the frozen-embedding design after step 10 (best epoch 1--2, train \auc\ 0.64).
+  \item \textbf{Optuna search} was accepted in a changed form (tuning on a held-out 20\% of train) but never run, because the cross-validation redesign made it unnecessary.
+  \item \textbf{Native-slice cache v3, enhancement input, 2.5D input, 3D ResNet-18 (Kinetics weights), slice attention and 3D GLCM} were implemented (code d1.10--d1.11) and their notebooks prepared (14 and 15), but no saved output exists for them, so no result is reported.
+  \item \textbf{Localisation module, Nishizawa baseline B5, MammaPrint/treatment-arm baseline B2, the shipped-weights check} were planned and not carried out.
+  \item \textbf{The glass-box ensemble and the foundation-model benchmark} were implemented and tested on synthetic data but not run on real data.
+  \item \textbf{Step 6} (reproducing the baseline on cache v2) has no saved output.
+\end{itemize}
+
+\section{Challenges, causes and lessons}
+\label{sec:dec:challenges}
+\paragraph{Data.} (i)~\emph{The demonstration archive was not representative}: it contained only patients with a 256-pixel original matrix, so the box-offset problem (an original matrix other than 256 pixels for 232 patients) appeared only in the full build; the lesson is to check the value range of every metadata column. (ii)~\emph{A box inside the image can still be wrong}: one patient was mislocalised without an error; the mask/box IoU is now part of the quality report and its minimum, not only the error count, is inspected. (iii)~\emph{Test a hypothesis against ground truth before building on it}: our first guess (boxes were rescaled) was refuted by the mask IoU of 0.11--0.27, and the right explanation (cropping, not resampling; a window centred on the box) was verified on 29 of 30 measured offsets. (iv)~\emph{Cohort heterogeneity} (receptor thresholds, annotation types, missingness, protocols) cannot be removed, only reported.
+
+\paragraph{Compute and infrastructure.} The slow download (13~KB/s locally), Kaggle's session and quota limits, and a results-push step that only ran in real runs (not in debug runs) cost time. The lesson: any step that runs only in real runs needs its own test. The notebooks of steps 17 and 18 ran without the outputs of earlier steps attached and fell back to a reduced analysis, which a more careful run order would have avoided; the notebooks print this fallback explicitly, which is why we know.
+
+\paragraph{Statistics.} A validation set of 177 patients cannot separate models closer than about 0.08--0.12 \auc; the same notebook executed twice gave validation values 0.015 apart; and a best epoch picked on the validation set makes the validation number optimistic. The lessons were to rank by repeated nested cross-validation on all training patients, to attach paired intervals to every claim and to report the minimum detectable effect (about 0.045 \oof\ and 0.12 on validation).
+
+\paragraph{Methodology.} A harmonisation step with covariates leaked the subtype, an auxiliary task meant as a regulariser hurt, and a high-dimensional embedding added to a nearly sufficient predictor made it worse. Each of these was found by a controlled comparison and each argues for \emph{one change at a time, against the thing it replaces}.
+
+\paragraph{Process.} The project began with a three-person plan with a single code owner and parallel tracks; the final team was two participants working in a shared code base and a Kaggle environment with several accounts. Documents written before the experiments described designs that were later superseded; we cross-checked them against run outputs (Appendix~\ref{app:ledger}).
+
+\section{Contradictions between discussions and implementation, and how we resolved them}
+We found several. The README states that the final calibrated model is the output of the step-15 notebook, whereas the saved step-15 outputs belong to the kinetic-map encoder and the calibrated glass-box ensemble was not run on real data; we report the implemented design as synthetic-only and the audited reduced model as what it is. The README's headline ``clinical + 3D MRI validation 0.71'' corresponds to the first of two executions of step 15 (the second gives 0.698). A step-16 notebook is named ``foundation-model benchmark'' but contains the dataset-paper reproduction; the foundation-model code was not run. The planning documents list a localisation module and several baselines that were never built. In every case we followed the strongest available evidence: the saved outputs. Appendix~\ref{app:ledger} lists each discrepancy and its resolution.

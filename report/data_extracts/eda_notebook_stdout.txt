@@ -1,0 +1,202 @@
+--[md 7] ## A3. Clinical features by cohort (all labeled patients) |  | - **HR+:** the tumour has oestrogen and/or progesterone receptors. | - **HER2+:** the tumour over-expresses HER2. | - **Subtype:** HR+/HER2−, HER2+ (any HR), or triple-negative. | - The receptor thresholds differ by cohort: |   - HR+: ≥1% stained cells in I-SPY2, ≥10% in I-SPY1, Allred >3 in Duke; |   - HER2+: FISH ratio ≥2.0 in I-SPY, >2.2 in Duke.
+[cell 8]           age  HR+ rate  HER2+ rate
+cohort                             
+ispy1   48.02      0.56        0.32
+ispy2   48.75      0.55        0.25
+duke    49.19      0.64        0.27
+--[md 9] ## A4. Imaging parameters and DCE phases |  | - **`n_xy`:** in-plane size of the *original* scan. The archive volumes are 256×256 windows of it, which is |   why the metadata tumour boxes had to be shifted (`docs/02_data/challenges.md`). | - **`n_z`:** number of slices. | - **`slice_thick` / `xy_spacing`:** mm between slices and mm per pixel. | - **`n_times`:** number of DCE acquisitions. | - **`pre` / `post_early` / `post_late`:** which acquisition is used for the R, G and B channels.
+[cell 10] n_xy: {'ispy1': {256.0: 157, 512.0: 15}, 'ispy2': {128.0: 2, 256.0: 767, 312.0: 19, 320.0: 53, 384.0: 140, 448.0: 1}, 'duke': {256.0: 914, 448.0: 2}}
+n_times: {'ispy1': {3.0: 135, 4.0: 21, 5.0: 1, 6.0: 15}, 'ispy2': {4.0: 1, 5.0: 8, 6.0: 181, 7.0: 471, 8.0: 280, 9.0: 39, 10.0: 1, 11.0: 1}, 'duke': {3.0: 3, 4.0: 480, 5.0: 433}}
+pre: {'ispy1': {0.0: 172}, 'ispy2': {0.0: 982}, 'duke': {0.0: 916}}
+post_early: {'ispy1': {1.0: 140, 2.0: 32}, 'ispy2': {1.0: 1, 2.0: 980, 3.0: 1}, 'duke': {1.0: 916}}
+post_late: {'ispy1': {2.0: 141, 3.0: 17, 5.0: 14}, 'ispy2': {3.0: 1, 4.0: 10, 5.0: 494, 6.0: 476, 7.0: 1}, 'duke': {2.0: 3, 3.0: 480, 4.0: 433}}
+
+--[md 11] ## A5. Tumour size |  | - **bbox volume** = (slices spanned × slice thickness) × (rows × pixel size) × (columns × pixel size), in mm³, |   from the metadata box. | - We use its **log** because the raw volume is very skewed. | - `tum_vol` is the dataset's own tumour volume, from the mask voxel count in I-SPY. For I-SPY you can see how |   well the bbox volume tracks it.
+--[md 13] ## A6. What predicts pCR? (training patients only) |  | - **pCR rate by subtype and cohort:** expect HR+/HER2− lowest and HER2+ / triple-negative highest. | - **Univariate AUC:** each feature's AUC on its own; 0.5 = no signal. |   - Values below 0.5 mean that **higher values go with less pCR** (e.g. larger tumours). |   - The table also shows `max(AUC, 1 − AUC)`, the signal strength regardless of direction.
+[cell 14]             mean             size            
+cohort      duke ispy1 ispy2 duke ispy1 ispy2
+subtype                                      
+HER2+       0.31  0.44  0.46   58    32   198
+HR+/HER2-   0.08  0.07  0.17  107    42   305
+triple-neg  0.37  0.30  0.39   46    27   281
+[cell 14] cohort          all  ispy1  ispy2   duke
+feature                                 
+HER2          0.585  0.662  0.580  0.585
+HR            0.366  0.280  0.385  0.347
+age           0.458  0.466  0.476  0.371
+log_bbox_vol  0.446  0.468  0.408  0.493
+menopause     0.478    NaN  0.500  0.385
+race_black    0.484  0.423  0.497  0.499
+--[md 15] ### What Part A means for modelling |  | - **Class imbalance:** about 30% pCR+, so AUPRC's chance level is about 0.30, not 0.5. That's also why the |   neural models use focal loss. | - **The clinical signal is concentrated in HR and HER2** (subtype). That's why the clinical-only baseline B1 |   is a hard bar. | - **Cohorts differ** in pCR rate, receptor definitions, slice thickness and missingness. Report results per |   cohort, and watch for "cohort shortcuts": for example, `menopause = missing` ≈ I-SPY1. | - **Duke's 618 unlabeled patients** are only usable for self-supervised pretraining (train + val only).
+--[md 16] # Part B: images (needs a slice cache) |  | Each cache file `<pid>.npz` holds: | - `rgb`: (slices, 240, 240, 3) uint8, R/G/B = pre/early/late, jointly clipped at the 0.5–99.5 percentiles; | - `t0:t1`: the tumour slices; | - `bbox`: the tumour box inside the crop; | - `mask`: the tumour mask, I-SPY only. |  | The model sees a 224×224 crop of this, normalised with ImageNet mean and std.
+[cell 17] caches found: {'ispy2': '/kaggle/input/datasets/akulareddy/mnj-cache-ispy2/cache_ispy2', 'ispy1': '/kaggle/input/datasets/akulareddy/mnj-cache-ispy1/cache_ispy1', 'duke': '/kaggle/input/datasets/avreddy0007/mnj-cache-duke/cache_duke'}
+
+--[md 18] ## B0. The cache datasets in numbers |  | The cache has one row per patient in `cache_index.csv`, which we join with the metadata. The tables show: | - **counts:** patients cached, ok / error, labeled, and per split; | - **per-patient statistics** (mean, median, min, max): |   - `depth`: slices in the archive volume; |   - `n_slices`: slices kept in the cache (tumour ± 2); |   - `tumour slices`: `t1 − t0`, what the model samples from; |   - tumour extent in mm (slices × slice thickness, box height and width × pixel size); |   - the intensity clip range `clip_lo` / `clip_hi` (raw scanner units, so very different between cohorts); |   - the mean RGB value inside the tumour slices; |   - file size; | - **distributions
+[cell 19] patients in each cache:
+
+[cell 19]         patients   ok  error  ok_labeled  ok_labeled_train  ok_labeled_val  ok_labeled_test  total_MB
+cohort                                                                                               
+duke         920  914      6         297               210              45               42      3056
+ispy1        172  172      0         172               104              33               35       593
+ispy2       1139  982    157         982               784              99               99      4791
+[cell 19] per-patient statistics of the ok rows (rows = column / statistic, columns = cohort):
+
+[cell 19] cohort                  duke     ispy1     ispy2
+depth         mean      29.3      30.0      42.5
+              median    24.0      29.0      38.0
+              min        6.0      10.0       5.0
+              max      135.0      72.0     150.0
+n_slices      mean      28.3      30.0      42.5
+              median    23.0      29.0      38.0
+              min        5.0      10.0       5.0
+              max      134.0      72.0     150.0
+tumour_slices mean      24.3      26.1      38.5
+              median    19.0      25.0      34.0
+              min        1.0       6.0       1.0
+              max      130.0      68.0     149.0
+tumour_z_mm   mean      42.0      63.8      61.0
+              median    32.4      57.8      54.0
+              min        2.0      15.0       2.2
+              max      236.0     208.0     178.8
+box_h_mm      mean      34.6      60.5      63.8
+              median    27.2      52.9      59.4
+              min        5.3      16.4      13.3
+              max      156.3     128.0     170.6
+box_w_mm      mean      29.3      63.8      53.4
+              median    25.2      60.2      47.5
+              min        4.0      14.8      10.3
+              max      1
+--[md 20] ## B1. Cache quality checks
+[cell 21] 
+== ispy2: 1139 patients
+  status: {'ok': 982, 'not_in_metadata': 157}
+  z_source: {'mask': 980, nan: 157, 'csv': 2}
+  xy_source: {'csv': 767, 'mask': 215, nan: 157}
+  tumour slices per patient: {'min': 1.0, '50%': 34.0, 'max': 149.0}
+  CSV box vs mask IoU: min 0.91, median 1.00
+
+[cell 21]           pid           status note
+0  ISPY1_1001  not_in_metadata  NaN
+1  ISPY1_1002  not_in_metadata  NaN
+2  ISPY1_1003  not_in_metadata  NaN
+3  ISPY1_1004  not_in_metadata  NaN
+4  ISPY1_1005  not_in_metadata  NaN
+5  ISPY1_1007  not_in_metadata  NaN
+6  ISPY1_1008  not_in_metadata  NaN
+7  ISPY1_1009  not_in_metadata  NaN
+8  ISPY1_1010  not_in_metadata  NaN
+9  ISPY1_1011  not_in_metadata  NaN
+[cell 21] 
+== ispy1: 172 patients
+  status: {'ok': 172}
+  z_source: {'mask': 172}
+  xy_source: {'csv': 157, 'mask': 15}
+  tumour slices per patient: {'min': 6.0, '50%': 25.0, 'max': 68.0}
+  CSV box vs mask IoU: min 0.11, median 1.00
+
+== duke: 920 patients
+  status: {'ok': 914, 'not_in_metadata': 4, 'error': 2}
+  z_source: {'csv': 914, nan: 6}
+  xy_source: {'csv': 914, nan: 4, 'csv_shifted': 2}
+  tumour slices per patient: {'min': 1.0, '50%': 19.0, 'max': 130.0}
+
+[cell 21]                 pid           status                                               note
+0    Breast_MRI_700  not_in_metadata                                                NaN
+1    Breast_MRI_728  not_in_metadata                                                NaN
+2    Breast_MRI_801  not_in_metadata                                                NaN
+3    Breast_MRI_893  not_in_metadata                                                NaN
+147  Breast_MRI_577            error  in-plane 256x256 != n_xy 448; ValueError: dept...
+155  Breast_MRI_250            error  in-plane 256x256 != n_xy 448; ValueError: dept...
+--[md 22] ## B2. One patient, phase by phase |  | For a few **training** patients (pCR+ and pCR−) we show, from the middle tumour slice: | - each DCE phase on its own (grey); | - the RGB composite; | - the tumour box (yellow) and, for I-SPY, the mask outline (cyan). |  | The tumour should be **dark in pre, bright in early**, and then either fade (washout) or stay bright in late.
+--[md 24] ## B3. Enhancement curves: does the image carry pCR signal? |  | - For up to 150 training patients per cohort, take the mean intensity of each phase inside the tumour (the |   mask for I-SPY, the box for Duke). | - Then compare pCR+ with pCR− patients, as **enhancement relative to pre-contrast**. | - Overlapping curves mean the simple kinetics differ little between responders and non-responders. Any image |   model then has to find subtler patterns: texture, shape, heterogeneity.
+--[md 26] ## B4. What the model actually receives |  | - The centre 224×224 crop of three tumour slices, as the model sees them: after cropping, before ImageNet |   normalisation. | - During training it also gets random flips, ±15° rotation, 0.9–1.1 scaling, ±10% intensity and ±8 px |   shifts. | - Check that the tumour (yellow box) is inside the crop and the colours look the same as in B2.
+--[md 28] # Part C: one patient, from the Zenodo arrays to the ViT input |  | We read one training patient's raw files, then **run the real cache builder on them** | (`process()` from `scripts/build_cache.py`), so every picture below shows exactly what the pipeline does. |  | Steps: | - **C1:** the raw files and arrays; | - **C2:** a 3D volume as a stack of slices, and what slice thickness means; | - **C3:** the raw numbers; | - **C4:** the DCE time curve and the three phases we pick; | - **C5:** intensity normalisation to uint8; | - **C6:** rebuilding the RGB image; | - **C7:** which slices are used; | - **C8:** the 256 → 240 → 224 crops, in mm; | - **C9:** the exact tensor given to the ViT.
+[cell 29] raw data: /kaggle/input/datasets/akulareddy/mnj-raw-ispy/BreastDCEDL_ISPY1_min_crop
+patient ISPY1_1001 (ispy1), pCR = 0, HR+/HER2-; acquisitions on disk: [0, 1, 2]; used (pre, early, late) = [0, 1, 2] 
+
+--[md 30] ## C1. The raw files and arrays |  | - Each DCE acquisition is a **separate NIfTI file**, holding one 3D array (slices, rows, columns). | - Look at: |   - the shapes; |   - the data type on disk (float64: raw scanner values, never normalised); |   - the **header spacing**, which says 1 mm and is wrong; |   - the true spacing from the CSV.
+[cell 31]             file         role shape (Z, H, W) dtype on disk   header spacing  min  mean    max
+0  acquisition 0      pre (R)  (30, 256, 256)       float64  (1.0, 1.0, 1.0)  0.0  13.2  138.0
+1  acquisition 1    early (G)  (30, 256, 256)       float64  (1.0, 1.0, 1.0)  0.0  16.4  211.0
+2  acquisition 2     late (B)  (30, 256, 256)       float64  (1.0, 1.0, 1.0)  0.0  17.8  224.0
+3           mask  tumour mask  (30, 256, 256)       float64  (1.0, 1.0, 1.0)  0.0   0.0    1.0
+[cell 31] true spacing (CSV): pixel 0.781 x 0.781 mm, slice thickness 2.00 mm -> one voxel = 0.78 x 0.78 x 2.00 mm = 1.22 mm3
+the whole array covers 200 mm x 200 mm in-plane and 60 mm across 30 slices
+original scan size n_xy = 256 px; tumour box (CSV, original pixels): rows 110-192, cols 59-144, slices 12-38
+builder QC: z from mask, box from csv, tumour slices 2-28, tumour box in this array: rows 110-192, cols 59-144
+
+--[md 32] ## C2. A 3D volume is a stack of 2D slices, and slices have a thickness |  | - The array is a pile of 2D images. | - Each slice is **one 2D image of a thin slab of tissue, `slice_thick` mm thick**. Each pixel stands for a |   small box (a **voxel**): |   - pixel size × pixel size in-plane, e.g. 0.7 × 0.7 mm; |   - by the slice thickness in depth, e.g. 2 mm. | - So voxels are usually **longer in depth than wide** ("anisotropic"). | - The bottom row cuts the volume *across* the slices, through the tumour centre: |   - **left:** drawn one pixel per slice, which squashes the depth direction; |   - **right:** drawn at true physical proportions, so each slice becomes a band `slice_thick` mm tall. | - The red lines mark
+[cell 33] median voxel size per cohort (mm):
+
+[cell 33]         xy_spacing  slice_thick  voxel_mm3  depth/width
+cohort                                                 
+ispy1         0.78          2.3       1.40         2.94
+ispy2         0.68          2.0       0.93         2.93
+duke          0.70          2.0       0.99         2.84
+--[md 34] ## C3. The image is just numbers |  | A 6×6 block of the raw array around the tumour centre, from the middle tumour slice, in each phase, next to a | block of background in the corner. | - Values are raw scanner units. | - The tumour is much brighter after contrast (early) than before (pre).
+[cell 35] --- pre (acquisition 0), slice 15, rows 148-153, cols 98-103:
+[[ 77  83  84  87  87  77]
+ [ 83  83  78  84  90  75]
+ [ 87  86  81  83  93  84]
+ [ 87  90  90  85  91  90]
+ [ 94  95  96  91  87  84]
+ [101  93  94  93  87  84]]
+--- early (acquisition 1), slice 15, rows 148-153, cols 98-103:
+[[126 115 106 106 127 154]
+ [124 117 107 108 134 163]
+ [130 121 110 111 130 149]
+ [141 126 105 102 115 133]
+ [148 126 103 103 111 132]
+ [147 121 118 124 130 144]]
+--- late (acquisition 2), slice 15, rows 148-153, cols 98-103:
+[[136 120 123 144 164 175]
+ [134 120 126 141 159 169]
+ [148 135 132 143 161 166]
+ [163 142 125 136 154 157]
+ [161 139 126 137 151 156]
+ [164 150 154 161 171 163]]
+--- background, early, slice 15, rows 5-10, cols 5-10:
+[[ 6  7  3  3  7  7]
+ [ 4  8  5  2  3  7]
+ [ 7  9  6  3  4 13]
+ [ 7  7  6  4  5  8]
+ [ 5  7  6  7  6  4]
+ [ 9  8  4  5  6  3]]
+tumour block: early / pre = 1.43x brighter
+
+--[md 36] ## C4. The DCE time curve: why three phases |  | - Mean intensity inside the tumour (the mask, or the box for Duke) for **every** acquisition of this patient, |   next to the whole slice. | - The tumour rises after contrast, then washes out or plateaus. | - We keep three points: **pre** (R), **early** (G) and **late** (B), marked on the curve.
+--[md 38] ## C5. Intensity normalisation: raw floats → uint8 |  | - **One clip range per patient**, shared by the three phases: the 0.5th and 99.5th percentiles of all their |   voxels together. | - Below `lo` → 0, above `hi` → 255, linear in between. | - Sharing the range keeps the *difference* between channels, i.e. the contrast enhancement. | - Left: raw histograms with the clip lines. Right: the result. | - The last check confirms that our RGB, cropped the same way, is **identical** to the cache file the builder |   wrote.
+[cell 39] uint8 = round(clip((raw - 0.0) * 255 / (151.0 - 0.0), 0, 255))
+tumour pixels as (R, G, B) triplets, slice 15, rows 150-152, cols 100-102:
+[[[137 186 223]
+  [140 187 241]
+  [157 220 255]]
+
+ [[152 177 211]
+  [144 172 230]
+  [154 194 255]]
+
+ [[162 174 213]
+  [154 174 231]
+  [147 187 255]]]
+our RGB, cropped like the cache, equals the builder's cache file: True
+
+--[md 40] ## C6. Rebuilding the image: three grey slices → one colour image |  | Middle tumour slice, axes in **mm**. | - **R** = pre, **G** = early, **B** = late. | - **Green/yellow areas** brightened after contrast: tumour and vessels. | - The **subtraction** panel (early − pre) shows only the enhancement. We don't feed it to the model, but the |   model can compute it from R and G. | - Yellow box = tumour box; cyan = mask (I-SPY).
+--[md 42] ## C7. Which slices the model uses |  | - The cache keeps the tumour slices plus 2 margin slices on each side (grey titles). The model uses only the |   tumour slices (black titles). | - Each step, a patient is a **bag** of slices: |   - **training:** 8 random tumour slices, redrawn every epoch; |   - **evaluation:** 16 evenly spaced ones.
+[cell 43] 26 tumour slices -> training bag (one epoch): [0, 1, 5, 7, 10, 12, 16, 25] | evaluation bag: [0, 2, 3, 5, 7, 8, 10, 12, 13, 15, 17, 18, 20, 22, 23, 25]
+
+--[md 44] ## C8. 256 → 240 → 224, and what that means in mm |  | 1. **256 → 240:** |    - The cache cuts 240×240 around the tumour centre (green), shifted inward if needed. | 2. **240 → 224:** |    - The model gets the centre 224×224 (magenta). |    - In training, a random flip, rotation, scale and shift is applied first. |    - **224 is the size the ViT was pretrained on.** | 3. **No resizing at any step.** So the crop's size in mm is **224 × pixel size**: |    - 224 × 0.39 mm ≈ **87 mm** on a fine-resolution scan; |    - 224 × 0.70 mm ≈ **157 mm** on a typical one. |  | The last figure shows 224-px crops from different patients **at true physical scale**: the same 224 pixels | cover very different amounts of breast.
+[cell 45] what a 224-px crop covers, in mm (from each scan's pixel size):
+
+[cell 45]           min    50%    max
+cohort                     
+ispy1    88.0  175.0  263.0
+ispy2    70.0  153.0  315.0
+duke    114.0  157.0  280.0
+--[md 46] ## C9. The exact tensor given to the ViT |  | 1. Take the patient's evaluation bag (up to 16 tumour slices), shape **(1, K, 3, 240, 240) uint8**: batch, |    slices, channels, rows, columns. | 2. `eval_transform` crops the centre 224, divides by 255 and subtracts the ImageNet mean / divides by the |    ImageNet SD per channel, giving **(1, K, 3, 224, 224) float32**, roughly zero-mean. | 3. The ViT cuts each slice into **14 × 14 = 196 patches** of 16×16 px (each about 16 × pixel size mm wide), |    adds a [CLS] token (197 tokens), and returns one 768-number vector per slice. | 4. B3 averages the K slice predictions; F2 passes the K slice vectors to the fusion transformer. |  | The last row shows **training-time 
+[cell 47] bag from the cache : (1, 16, 3, 240, 240) torch.uint8 values 0 - 255
+tensor into the ViT: (1, 16, 3, 224, 224) torch.float32 values -2.12 - 2.64
+per-channel mean after /255     : [0.098 0.123 0.133] (ImageNet mean (0.485, 0.456, 0.406) )
+per-channel mean after normalise: [-1.652 -1.439 -1.158] | SD: [0.603 0.841 0.913]
+patches per slice: 196 (+1 [CLS] = 197 tokens), each 16 px = 12.5 mm wide
+

@@ -1,0 +1,30 @@
+\section{Discussion}
+\label{sec:disc}
+\paragraph{Do the results answer the question?} Against chance, several models predict \pcr\ (validation \auc\ 0.65--0.71), but almost all of that performance is available without the image: the three-row subtype lookup scores 0.627 OOF and 0.662 on validation and a clinical regression with tumour size 0.696. Against these comparators, the image adds \emph{at best a small increment that is not robustly demonstrated} (\cref{tab:hyp}).
+
+\begin{table}[t]
+\centering
+\caption{Status of the hypotheses after all experiments.}
+\label{tab:hyp}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Hypothesis} & \textbf{Evidence}\\
+\midrule
+H1: the image adds to clinical data & \emph{Weak and inconsistent.} Stack with SimCLR score $+0.016$ OOF (95\% CI 0.003--0.029, $p=0.028$) but $+0.014$ ($p=0.16$) on validation; residual 3D CNN $+0.010$ (CI $-0.003$ to $+0.022$); kinetic-map probe $-0.013$ to $-0.018$ OOF but $+0.046$ to $+0.061$ on validation; the paper's ViT $0.000$ to $-0.003$. No image-only model beats the subtype lookup.\\
+H2: end-to-end fusion beats stacking & \emph{Not supported.} The early fusion model's validation gain ($+0.054$, $p=0.019$) used a validation-selected epoch, often epoch~0 with a frozen encoder; later stacking and residual designs, judged by cross-validation, reached the same level without end-to-end fusion.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Why is the image-only signal so weak?} Unrelated designs converge on an OOF \auc\ of 0.53--0.62. We list possible reasons as hypotheses, none tested in isolation: (i)~the three-phase baseline scan may hold little about \pcr\ that subtype and size do not already express, as the cautionary external-validation reports suggest \citep{nishizawa2025attention,garrucho2026challenge}; (ii)~grade, proliferation, treatment arm and genomic scores, which strongly influence \pcr, are absent from the public data; (iii)~all runs used the clipped 8-bit caches, whose saturation may have removed signal that a raw-intensity pipeline could recover, which we could not test; (iv)~rule-based tumour regions agree only moderately with the semi-automatic masks (Dice 0.49), and three heterogeneous sources invite models to learn the site rather than the tumour. Whichever holds, more image-model complexity is unlikely to help; more informative data would.
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item \emph{Inputs.} The saved real-data runs used clipped 8-bit caches; tumour boxes and masks come from the dataset (no localiser), so performance is estimated under an optimistic assumption, and the masks are themselves semi-automatic.
+  \item \emph{Evaluation.} The validation partition was used repeatedly (early stopping in the earliest runs, choice of steps), so validation values are optimistic. The project contains well over a hundred comparisons reported with uncorrected $p$ values: the $+0.016$ increment ($p=0.028$) would not survive a Bonferroni correction over 18 comparisons ($0.0028$), whereas the large effects (clinical variables over the lookup, the loss from N4 + Ny\'ul, the benefit of ComBat for image-only models) would. Which models to stack was decided after seeing OOF results, so the stack is mildly optimistic. The test partition was never evaluated.
+  \item \emph{Audit scope.} Steps 17--18 describe a clinical model; the image encoders were not explained or perturbed on real data. Leave-one-cohort-out is not an external validation, since the cohorts share one release.
+  \item \emph{Data.} Treatment, grade and nodal status are missing; receptor thresholds differ by cohort; the recorded race is White for 76\%, Black for 16\% and other or unknown for 8\% of the 1\,275 training and validation patients; one training patient is missing and one has a zero-volume box whose effect was not audited.
+\end{itemize}
+
+\paragraph{Clinical applicability.} The clinical-plus-volume model is interpretable and well calibrated overall, but it largely re-expresses the subtype: at 90\% specificity about three of four responders are missed, at the balanced threshold essentially no HR+/HER2$-$ responder is flagged, and its three-zone policy leaves 57\% of patients ``uncertain''. We see no basis to claim a model suitable for treatment decisions. A deployable system would additionally need an automatic localiser, input quality control (missing age and receptor misclassification were the most damaging inputs), local recalibration and validation on the partner's own data. Our findings agree with the cautionary reports above and do not reproduce the larger gains of single-source retrospective studies \citep{braman2017peri,joo2021multimodal}; we cannot say whether this reflects richer sequences, cohort homogeneity or optimism in internal validation, and we do not claim to have refuted any published result.

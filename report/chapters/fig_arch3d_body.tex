@@ -1,0 +1,23 @@
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+  \node[note,anchor=west] at (-0.2,2.55) {\textbf{(a) SimCLR pretraining (steps 13, 14, 15): no labels, 1\,798 volumes}};
+  \node[boxw,text width=2.0cm] (v) at (0.8,1.2) {tumour volume\\$16{\times}96{\times}96$};
+  \node[boxw,text width=2.2cm,fill=mist] (a1) at (4.0,1.9) {augmentation 1};
+  \node[boxw,text width=2.2cm,fill=mist] (a2) at (4.0,0.5) {augmentation 2};
+  \node[boxw,text width=2.2cm] (en) at (7.2,1.2) {3D ResNet\\encoder (shared)};
+  \node[boxw,text width=2.0cm] (pj) at (10.0,1.2) {projection\\head};
+  \node[hl,text width=2.2cm] (nt) at (12.8,1.2) {NT-Xent\\contrastive loss};
+  \draw[arr] (v) -- (a1); \draw[arr] (v) -- (a2);
+  \draw[arr] (a1) -- (en); \draw[arr] (a2) -- (en); \draw[arr] (en) -- (pj); \draw[arr] (pj) -- (nt);
+  \node[note,anchor=west] at (-0.2,-0.8) {\textbf{(b) Clinical-offset residual model (step 14)}};
+  \node[boxw,text width=2.6cm] (cl) at (1.2,-2.2) {clinical + size\\logistic regression\\(cross-fitted offset $o$)};
+  \node[boxw,text width=2.4cm,fill=mist] (im) at (1.2,-4.0) {tumour volume};
+  \node[boxw,text width=2.6cm,fill=mist] (fe) at (4.9,-4.0) {pretrained encoder\\(last 2 stages tuned)};
+  \node[boxw,text width=1.9cm] (hd) at (8.2,-4.0) {zero-init.\\head $f_\theta$};
+  \node[circle,draw=navy,fill=white,inner sep=1pt] (pl) at (9.9,-3.1) {$+$};
+  \node[hl,text width=1.4cm] (po) at (11.7,-3.1) {$\hat p$};
+  \node[boxw,text width=2.7cm] (gr) at (6.6,-5.7) {gradient reversal\\$\rightarrow$ protocol head};
+  \draw[arr] (im) -- (fe); \draw[arr] (fe) -- (hd); \draw[arr] (hd) -- (pl); \draw[arr] (cl.east) -- ++(6.0,0) -- (pl.north west);
+  \draw[arr] (pl) -- (po);
+  \draw[darr] (fe.south) -- (gr.north west);
+\end{tikzpicture}}

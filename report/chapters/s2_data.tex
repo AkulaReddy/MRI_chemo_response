@@ -1,0 +1,68 @@
+\section{Dataset}
+\label{sec:data}
+We used the public BreastDCEDL release \citep{fridman2025breastdcedl}, which packages pre-treatment DCE-MRI of three cohorts: I-SPY1 (ACRIN 6657), I-SPY2 (including ACRIN-6698 patients) and the single-institution Duke collection \citep{saha2021duke}. It was chosen because it is openly available, uses one array format for all cohorts and ships \pcr\ labels, clinical variables and a train/validation/test indicator. \cref{tab:cohorts} gives its composition; all counts were recomputed from the metadata table and the frozen split.
+
+\begin{table}[t]
+\centering
+\caption{Composition of BreastDCEDL and the frozen partition (labelled patients; \pcr+ in parentheses). The test partition was never read.}
+\label{tab:cohorts}
+\small
+\begin{tabular}{@{}lrrrlccc@{}}
+\toprule
+\textbf{Cohort} & \textbf{Patients} & \textbf{Labelled} & \textbf{\pcr\ rate} & \textbf{Tumour annotation} & \textbf{Train} & \textbf{Val.} & \textbf{Test}\\
+\midrule
+I-SPY1 & 172 & 172 & 28.5\% & 3D mask & 104 (26) & 33 (11) & 35 (12)\\
+I-SPY2 & 982 & 982 & 32.2\% & 3D mask & 784 (252) & 99 (32) & 99 (32)\\
+Duke & 916 & 298 & 21.1\% & box only & 211 (44) & 45 (10) & 42 (9)\\
+\midrule
+\textbf{Total} & \textbf{2\,070} & \textbf{1\,452} & \textbf{29.5\%} & & \textbf{1\,099 (322)} & \textbf{177 (53)} & \textbf{176 (53)}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What the images are.} All images are \emph{pre-treatment}: the three channels are the pre-contrast, an early and a late post-contrast acquisition of one baseline series (\cref{fig:phases}), stored as $256\times256$ tumour-centred crops at the original resolution. The true pixel size (0.31--1.41~mm) and slice thickness (0.8--4~mm) are only in the metadata; the voxel spacing in the file headers reads 1~mm for every patient and is wrong. I-SPY patients have semi-automatic 3D masks, Duke patients only a bounding box. The tumour region is therefore defined by one rule for all cohorts (\cref{sec:meth}), and, because only tumour-centred crops are provided, the dataset can support neither tumour localisation from the full field of view nor paired pre/post-treatment modelling.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_phases_ispy2.jpg}
+\caption{One I-SPY2 patient (pCR, HER2+): pre-contrast (R), early (G) and late (B) phase of the middle tumour slice with the tumour box (yellow) and mask contour (cyan), and the RGB composite used as input of the 2D models.}
+\label{fig:phases}
+\end{figure}
+
+\paragraph{Subtype, cohort and outcome.} \cref{fig:subtype} shows the strong association between subtype and outcome: \pcr\ rates of 14.5\% (HR+/HER2$-$, 587 patients), 43.2\% (HER2+, 377) and 36.9\% (TN, 483). The cohorts differ in subtype mix (HR+/HER2$-$ is 41\%, 39\% and 46\% of I-SPY1, I-SPY2 and Duke) and in the rate within a subtype (HER2+: 33\% in Duke, 46\% in I-SPY2). A model that only recognised the cohort would therefore score above chance (cross-validated \auc\ 0.55 with a one-hot cohort variable), and cohorts are easy to recognise: hand-crafted image features identify the cohort with a macro \auc\ of 0.93--0.95 and frozen DINOv2 or MAE embeddings with 0.97--0.99. A pooled \auc\ above 0.5 is thus not evidence of tumour information unless it also holds \emph{within} a cohort or subtype, which is why we report such subgroup values.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_data_subtype.pdf}
+\caption{(a)~Subtype composition of the labelled patients of each cohort. (b)~\pcr\ rate by subtype and cohort (numbers in the bars are patient counts). (c)~Age distribution by cohort.}
+\label{fig:subtype}
+\end{figure}
+
+\paragraph{Acquisition heterogeneity.} Acquisition differs between and within cohorts (\cref{fig:acq}): the median in-plane pixel size is 0.78, 0.68 and 0.70~mm (range 0.31--1.41~mm), the median slice thickness 2.3, 2.0 and 2.0~mm, and the combinations of matrix size, pixel size and thickness number 43, 199 and 118, of which only 2, 10 and 10 contain at least 20 patients. This limits any harmonisation by acquisition protocol and explains why a model can learn the site.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_data_acq.pdf}
+\caption{Acquisition heterogeneity of the original scans (all 2\,070 patients): (a)~in-plane pixel size, (b)~slice thickness, (c)~matrix size (log scale), by cohort.}
+\label{fig:acq}
+\end{figure}
+
+\paragraph{Partition and data problems.} Three versions of the metadata circulate and disagree on 19 Duke labels and on the split of several patients; we adopted the Zenodo file, froze its partition with an md5 hash and made the code refuse to read the test partition. One training patient could not be converted (original matrix 448 pixels), so all experiments use \textbf{1\,098} training and 177 validation patients; 618 Duke patients without a label are used only for self-supervised pretraining (and only if in the train or validation partition). \cref{tab:quality} lists the other problems we found and how they were handled; the first two shaped most of the later work.
+
+\begin{table}[t]
+\centering
+\caption{Data and input problems found while building the image caches.}
+\label{tab:quality}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.26\linewidth}@{}}
+\toprule
+\textbf{Problem} & \textbf{Evidence} & \textbf{Measure}\\
+\midrule
+Bright tumour saturates after joint 99.5th-percentile scaling & 57\% (I-SPY1), 37\% (I-SPY2), 13\% (Duke) of tumour pixels clipped in the first cache & Normalisations compared (\cref{sec:res:input})\\
+Native pixel size varies 0.31--1.41~mm & A 224-pixel window covers 70--315~mm (the same 2~cm tumour spans 14 to 64 pixels) & Resampling to 0.7~mm; tumour-scale crops\\
+Tumour boxes are in pixels of the \emph{original} scan & 14 of 172 I-SPY1 patients failed the first full build (232 patients have a matrix other than 256) & Offset rule checked against the masks\\
+Receptor thresholds differ by cohort; menopausal status missing for all I-SPY1 patients & HR $\geq$1\% (I-SPY2), $\geq$10\% (I-SPY1), Allred $>$3 (Duke) & Explicit ``missing'' category\\
+Exact \pcr\ definition not verified across cohorts & Open item of the planning documents & Recorded as a limitation\\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,192 @@
+{\footnotesize
+\begin{longtable}{@{}p{0.38\linewidth}p{0.13\linewidth}p{0.18\linewidth}p{0.18\linewidth}@{}}
+\caption{Main models of steps 11--16: AUC (95\% bootstrap CI) recomputed from the saved out-of-fold (1\,098 training patients) and validation (177 patients) predictions.}\label{tab:app-zoo}\\
+\toprule
+\textbf{Model} & \textbf{Type} & \textbf{OOF AUC (CI)} & \textbf{Val AUC (CI)}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Model} & \textbf{Type} & \textbf{OOF AUC (CI)} & \textbf{Val AUC (CI)}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Subtype lookup & reference & 0.627 (0.59--0.66) & 0.662 (0.58--0.74)\\
+Clinical, 10 variables (LR) & clinical & 0.688 (0.65--0.72) & 0.649 (0.56--0.74)\\
+Clinical {+} volume (LR) & clinical & 0.696 (0.66--0.73) & 0.656 (0.57--0.74)\\
+Clinical {+} size (LR), step 16 & clinical & 0.698 (0.66--0.73) & 0.660 (0.57--0.74)\\
+Radiomics 2.0 {+} kinetic, image only & image only & 0.537 (0.50--0.57) & 0.611 (0.52--0.70)\\
+Radiomics 2.0 {+} kinetic, ComBat & image only & 0.585 (0.55--0.62) & 0.599 (0.51--0.69)\\
+DINOv2 on all slices, image only & image only & 0.597 (0.56--0.63) & 0.547 (0.46--0.64)\\
+Slice transformer (no aux), image only & image only & 0.618 (0.58--0.65) & 0.580 (0.49--0.67)\\
+Slice mean (frozen DINOv2), image only & image only & 0.607 (0.57--0.65) & 0.582 (0.49--0.67)\\
+SimCLR 3D (random weights), image only & image only & 0.528 (0.49--0.57) & 0.478 (0.39--0.57)\\
+SimCLR 3D, image only (ComBat) & image only & 0.583 (0.55--0.62) & 0.597 (0.51--0.69)\\
+Kinetic-map SimCLR probe, image only & image only & 0.572 (0.54--0.61) & 0.621 (0.53--0.71)\\
+Residual 3D CNN (image part only) & image only & 0.576 (0.54--0.61) & 0.579 (0.49--0.66)\\
+Paper-style ViT, image only & image only & 0.553 (0.52--0.59) & 0.579 (0.49--0.67)\\
+Fixed ViT, image only & image only & 0.565 (0.53--0.60) & 0.580 (0.48--0.68)\\
+DINOv2 all slices {+} subtype & image + clin. & 0.694 (0.66--0.73) & 0.630 (0.54--0.71)\\
+SimCLR 3D {+} subtype (ComBat) & image + clin. & 0.691 (0.66--0.73) & 0.674 (0.59--0.76)\\
+Clinical {+} volume {+} SimCLR score & image + clin. & 0.712 (0.68--0.75) & 0.670 (0.58--0.75)\\
+Clinical offset {+} residual 3D CNN & image + clin. & 0.712 (0.67--0.75) & 0.668 (0.58--0.75)\\
+Kinetic-map SimCLR probe {+} clinical & image + clin. & 0.682 (0.65--0.72) & 0.698 (0.62--0.78)\\
+Clinical {+} size {+} fixed ViT (LR) & image + clin. & 0.699 (0.66--0.73) & 0.684 (0.60--0.76)\\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{@{}llccrccc@{}}
+\caption{Step 9: the 15 configurations with the highest cross-validated AUC (batch = cohort). $\Delta$: paired validation difference to the subtype lookup ($p$).}\label{tab:app-step9}\\
+\toprule
+\textbf{Ref.} & \textbf{Set} & \textbf{ComBat} & \textbf{+sub} & \textbf{$n$ feat.} & \textbf{CV} & \textbf{Val AUC (CI)} & \textbf{$\Delta$ ($p$)}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Ref.} & \textbf{Set} & \textbf{ComBat} & \textbf{+sub} & \textbf{$n$ feat.} & \textbf{CV} & \textbf{Val AUC (CI)} & \textbf{$\Delta$ ($p$)}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+volume & 2d & yes & yes & 76 & 0.691 & 0.634 (0.55--0.71) & -0.028 (0.50)\\
+volume & 3d & no & yes & 79 & 0.689 & 0.654 (0.56--0.74) & -0.008 (0.88)\\
+volume & 2d & no & yes & 76 & 0.689 & 0.616 (0.53--0.70) & -0.046 (0.28)\\
+slice & 2d & yes & yes & 76 & 0.688 & 0.628 (0.53--0.71) & -0.034 (0.40)\\
+slice & 2d & no & yes & 76 & 0.685 & 0.607 (0.52--0.69) & -0.055 (0.19)\\
+slice & 3d & no & yes & 79 & 0.683 & 0.624 (0.53--0.71) & -0.038 (0.35)\\
+volume & 3d & yes & yes & 79 & 0.682 & 0.649 (0.56--0.73) & -0.013 (0.79)\\
+slice & 3d & yes & yes & 79 & 0.680 & 0.612 (0.52--0.70) & -0.049 (0.23)\\
+volume & 2d{+}temporal & no & yes & 107 & 0.680 & 0.616 (0.53--0.70) & -0.046 (0.24)\\
+- & cohort{+}subtype\_LR & no & yes & 3 & 0.680 & 0.654 (0.57--0.73) & --\\
+volume & 2d{+}temporal & yes & yes & 107 & 0.680 & 0.624 (0.53--0.71) & -0.038 (0.34)\\
+volume & 3d{+}temporal & no & yes & 110 & 0.678 & 0.645 (0.56--0.73) & -0.017 (0.70)\\
+slice & kinetic16 & yes & yes & 16 & 0.676 & 0.673 (0.59--0.75) & +0.011 (0.70)\\
+volume & kinetic16 & yes & yes & 16 & 0.676 & 0.673 (0.59--0.75) & +0.011 (0.70)\\
+volume & 2d{+}3d{+}temporal & no & yes & 186 & 0.676 & 0.636 (0.55--0.72) & -0.026 (0.62)\\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{@{}llcrcccc@{}}
+\caption{Step 11: the 24 configurations with the highest out-of-fold AUC (five repeats of five-fold CV). The last column is the paired OOF difference to the subtype lookup.}\label{tab:app-step11}\\
+\toprule
+\textbf{Feature set} & \textbf{Mode} & \textbf{ComBat} & \textbf{$n$} & \textbf{CV} & \textbf{OOF} & \textbf{Val AUC (CI)} & \textbf{$\Delta$ OOF}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature set} & \textbf{Mode} & \textbf{ComBat} & \textbf{$n$} & \textbf{CV} & \textbf{OOF} & \textbf{Val AUC (CI)} & \textbf{$\Delta$ OOF}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+vit\_all & {+}subtype & no & 768 & 0.691 & 0.694 & 0.630 (0.54--0.71) & +0.067\\
+vit\_all & {+}subtype & yes & 768 & 0.687 & 0.689 & 0.631 (0.54--0.71) & +0.062\\
+kin16 & per\_subtype & yes & 16 & 0.684 & 0.687 & 0.647 (0.56--0.73) & +0.060\\
+vit\_mid8 & {+}subtype & no & 768 & 0.684 & 0.686 & 0.634 (0.54--0.72) & +0.059\\
+volume\_only & {+}subtype & yes & 5 & 0.686 & 0.686 & 0.655 (0.57--0.74) & +0.059\\
+tumour\_s9norm & {+}subtype & yes & 79 & 0.680 & 0.685 & 0.649 (0.56--0.73) & +0.058\\
+tumour\_s9norm & {+}subtype & no & 79 & 0.679 & 0.684 & 0.640 (0.55--0.72) & +0.057\\
+tumour\_s9norm & per\_subtype & yes & 79 & 0.673 & 0.684 & 0.616 (0.52--0.70) & +0.057\\
+vit\_mid8 & {+}subtype & yes & 768 & 0.679 & 0.683 & 0.635 (0.54--0.72) & +0.056\\
+tumour\_s9norm & per\_subtype & no & 79 & 0.668 & 0.681 & 0.601 (0.51--0.68) & +0.054\\
+vit\_mid8 & per\_subtype & no & 768 & 0.671 & 0.681 & 0.575 (0.48--0.67) & +0.054\\
+kin16 & per\_subtype & no & 16 & 0.678 & 0.680 & 0.649 (0.56--0.73) & +0.053\\
+combined & per\_subtype & yes & 1005 & 0.664 & 0.680 & 0.591 (0.50--0.68) & +0.053\\
+vit\_all & per\_subtype & no & 768 & 0.671 & 0.679 & 0.568 (0.48--0.65) & +0.052\\
+vit\_mid8 & per\_subtype & yes & 768 & 0.668 & 0.677 & 0.627 (0.54--0.71) & +0.050\\
+kin16 & {+}subtype & yes & 16 & 0.675 & 0.676 & 0.671 (0.59--0.75) & +0.049\\
+volume\_only & per\_subtype & yes & 5 & 0.677 & 0.674 & 0.656 (0.57--0.74) & +0.047\\
+vit\_all & per\_subtype & yes & 768 & 0.668 & 0.674 & 0.596 (0.50--0.68) & +0.047\\
+volume\_only & {+}subtype & no & 5 & 0.675 & 0.673 & 0.659 (0.57--0.74) & +0.045\\
+kin16 & {+}subtype & no & 16 & 0.670 & 0.671 & 0.671 (0.58--0.75) & +0.044\\
+combined & per\_subtype & no & 1005 & 0.646 & 0.666 & 0.624 (0.53--0.71) & +0.039\\
+radiomics2{+}kin16 & per\_subtype & no & 237 & 0.653 & 0.666 & 0.636 (0.55--0.72) & +0.039\\
+tumour\_n4nyul & per\_subtype & yes & 79 & 0.654 & 0.666 & 0.669 (0.58--0.76) & +0.039\\
+radiomics2 & per\_subtype & no & 221 & 0.652 & 0.665 & 0.632 (0.54--0.72) & +0.038\\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{@{}lrcccccc@{}}
+\caption{Step 17 (reduced scope, clinical model): out-of-fold performance by group at the Youden threshold.}\label{tab:app-groups}\\
+\toprule
+\textbf{Group} & \textbf{$n$} & \textbf{AUC (CI)} & \textbf{Obs.} & \textbf{Pred.} & \textbf{TPR} & \textbf{FPR} & \textbf{Cal.\ slope}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Group} & \textbf{$n$} & \textbf{AUC (CI)} & \textbf{Obs.} & \textbf{Pred.} & \textbf{TPR} & \textbf{FPR} & \textbf{Cal.\ slope}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Duke & 210 & 0.739 (0.65--0.81) & 0.205 & 0.288 & 0.698 & 0.323 & 1.00\\
+I-SPY1 & 104 & 0.794 (0.71--0.88) & 0.250 & 0.273 & 0.731 & 0.282 & 1.38\\
+I-SPY2 & 784 & 0.701 (0.67--0.74) & 0.321 & 0.296 & 0.694 & 0.350 & 0.94\\
+HR{+}/HER2- & 454 & 0.604 (0.53--0.68) & 0.141 & 0.145 & 0.000 & 0.005 & 0.81\\
+HER2{+} & 287 & 0.646 (0.59--0.70) & 0.425 & 0.419 & 0.844 & 0.673 & 0.85\\
+TN & 354 & 0.617 (0.57--0.68) & 0.379 & 0.378 & 0.896 & 0.677 & 1.02\\
+age < 50 & 584 & 0.709 (0.67--0.75) & 0.308 & 0.310 & 0.700 & 0.364 & 1.01\\
+age >= 50 & 511 & 0.721 (0.67--0.77) & 0.274 & 0.273 & 0.700 & 0.310 & 0.96\\
+pre-menopausal & 571 & 0.683 (0.64--0.73) & 0.315 & 0.313 & 0.700 & 0.386 & 0.89\\
+post-menopausal & 393 & 0.728 (0.67--0.78) & 0.277 & 0.275 & 0.697 & 0.306 & 1.03\\
+menopause unknown & 134 & 0.778 (0.68--0.87) & 0.239 & 0.255 & 0.688 & 0.235 & 1.24\\
+race: white & 835 & 0.727 (0.69--0.77) & 0.297 & 0.295 & 0.722 & 0.336 & 1.08\\
+race: black & 179 & 0.686 (0.61--0.77) & 0.251 & 0.262 & 0.578 & 0.313 & 0.76\\
+race: other/unknown & 84 & 0.649 (0.52--0.75) & 0.333 & 0.323 & 0.679 & 0.411 & 0.60\\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{@{}p{0.36\linewidth}ccccc@{}}
+\caption{Step 18 (reduced scope, clinical model): effect of input perturbations on the out-of-fold AUC (held-out patients perturbed, model not retrained).}\label{tab:app-robust}\\
+\toprule
+\textbf{Perturbation} & \textbf{Clean} & \textbf{Perturbed} & \textbf{Change (paired 95\% CI)} & \textbf{$p$} & \textbf{Flips (\%)}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Perturbation} & \textbf{Clean} & \textbf{Perturbed} & \textbf{Change (paired 95\% CI)} & \textbf{$p$} & \textbf{Flips (\%)}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+age error sd 2 years & 0.718 & 0.720 & +0.001 (+0.000, +0.007) & 0.048 & 1.0\\
+age error sd 5 years & 0.718 & 0.718 & -0.000 (-0.004, +0.007) & 0.848 & 2.5\\
+age error sd 10 years & 0.718 & 0.718 & -0.001 (-0.008, +0.009) & 0.896 & 5.0\\
+tumour-size error sd 0.1 (log; 11\%) & 0.718 & 0.714 & -0.004 (-0.008, -0.000) & 0.024 & 1.5\\
+tumour-size error sd 0.25 (log; 28\%) & 0.718 & 0.707 & -0.012 (-0.016, -0.001) & 0.040 & 3.8\\
+tumour-size error sd 0.5 (log; 65\%) & 0.718 & 0.704 & -0.014 (-0.025, -0.005) & 0.004 & 5.6\\
+image-score noise 0.25 SD & 0.718 & 0.719 & +0.000 (-0.001, +0.001) & 0.516 & 0.3\\
+image-score noise 0.5 SD & 0.718 & 0.718 & +0.000 (-0.002, +0.001) & 0.472 & 0.6\\
+image-score noise 1.0 SD & 0.718 & 0.719 & +0.000 (-0.002, +0.003) & 0.768 & 0.8\\
+image scores missing & 0.718 & 0.719 & +0.001 (-0.001, +0.003) & 0.392 & 0.7\\
+HR / HER2 misclassified in 5\% & 0.718 & 0.706 & -0.012 (-0.031, -0.008) & 0.000 & 2.2\\
+HR / HER2 misclassified in 10\% & 0.718 & 0.690 & -0.028 (-0.041, -0.002) & 0.020 & 5.7\\
+HR / HER2 misclassified in 20\% & 0.718 & 0.653 & -0.065 (-0.079, -0.024) & 0.000 & 11.5\\
+age / menopause / race missing & 0.718 & 0.716 & -0.002 (-0.013, +0.010) & 0.768 & 5.5\\
+realistic mix: size 28\%, age 5y, receptors 5\%, image 0.5 SD & 0.718 & 0.689 & -0.029 (-0.050, -0.018) & 0.000 & 8.0\\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{@{}p{0.4\linewidth}cccc@{}}
+\caption{Independent verification: AUC recomputed from the saved patient-level predictions against the value logged by the original run.}\label{tab:app-verify}\\
+\toprule
+\textbf{Model} & \textbf{Set} & \textbf{Recomputed} & \textbf{Logged} & \textbf{Difference}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Model} & \textbf{Set} & \textbf{Recomputed} & \textbf{Logged} & \textbf{Difference}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Subtype lookup & oof & 0.6270 & 0.6270 & +0.00000\\
+Subtype lookup & val & 0.6619 & 0.6619 & +0.00000\\
+Clinical {+} volume (LR) & oof & 0.6955 & 0.6955 & +0.00000\\
+Clinical {+} volume (LR) & val & 0.6564 & 0.6564 & +0.00000\\
+SimCLR 3D, image only & oof & 0.5832 & 0.5832 & +0.00000\\
+SimCLR 3D, image only & val & 0.5969 & 0.5969 & +0.00000\\
+Clinical {+} volume {+} SimCLR score & oof & 0.7117 & 0.7117 & +0.00000\\
+Clinical {+} volume {+} SimCLR score & val & 0.6700 & 0.6700 & +0.00000\\
+\end{longtable}
+}

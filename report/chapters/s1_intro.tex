@@ -1,0 +1,30 @@
+\section{Introduction}
+\label{sec:intro}
+In neoadjuvant chemotherapy (NAC) the drugs are given before surgery, and the surgical specimen then shows whether a \emph{pathological complete response} (\pcr, no residual invasive cancer) was reached. In a pooled analysis of 11\,955 patients from 12 trials, \pcr\ was associated at the patient level with markedly better event-free and overall survival, most strongly in triple-negative and HER2-positive disease \citep{cortazar2014pcr}. Only about three in ten patients reach \pcr\ (29.5\% in the data used here), and the outcome is known only after months of treatment. A reliable pre-treatment prediction could support early switching of ineffective regimens or de-escalation for likely responders, provided that it is calibrated and its limits are known.
+
+The probability of \pcr\ depends strongly on the receptor subtype \citep{houssami2012subtype}: in our labelled patients it is 14.5\% for HR+/HER2$-$, 43.2\% for HER2+ and 36.9\% for triple-negative (TN) tumours (\cref{sec:data}). Any contribution of the image therefore has to be measured against a baseline that already knows the subtype. DCE-MRI, in which a T1-weighted volume is acquired before and after contrast injection, is the routine imaging of the I-SPY trials, where tumour volume measured during treatment predicted response better than clinical size \citep{hylton2012mri}. Whether the \emph{baseline} scan alone adds information beyond clinical data is harder. Radiomic and deep-learning studies report promising results on single-source cohorts \citep{braman2017peri,joo2021multimodal}, but cautionary reports find that clinical-only models can equal fused models on external data \citep{nishizawa2025attention} and that image-based response prediction generalises poorly across sites \citep{garrucho2026challenge}.
+
+\subsection{Problem and hypotheses}
+Each patient $i$ has three 3D volumes $\mathbf{I}_i$ (pre-contrast, early and late post-contrast), a tumour region, clinical variables $\mathbf{c}_i$ (HR and HER2 status, age, menopausal status, race) and a label $y_i\in\{0,1\}$ ($1=\pcr$). The goal is a function
+\begin{equation}
+  \hat p_i = f(\mathbf{I}_i,\mathbf{c}_i)\approx\Pr(y_i=1\mid\mathbf{I}_i,\mathbf{c}_i)
+\end{equation}
+that is discriminative (high \auc), calibrated and robust. Because $\hat p$ is already largely determined by the subtype $s(\mathbf{c}_i)\in\{\text{HR+/HER2}-,\text{HER2+},\text{TN}\}$, we define the reference predictor, the \emph{subtype lookup}
+\begin{equation}
+  g(\mathbf{c}_i)=\frac{1}{|\mathcal{T}_s|}\sum_{j\in\mathcal{T}_s}y_j,\qquad \mathcal{T}_s=\{j\in\text{train}: s(\mathbf{c}_j)=s(\mathbf{c}_i)\},
+\end{equation}
+which assigns each patient the training \pcr\ rate of their subtype (0.141, 0.427 and 0.379). These three numbers already give a validation \auc\ of 0.662. The question is stated as two hypotheses.
+
+\begin{keybox}[Hypotheses]
+\textbf{H1.} A model that uses the pre-treatment image in addition to clinical data discriminates better than the best model that uses clinical data (and tumour size) alone.\quad
+\textbf{H2.} Training the image encoder and the clinical branch jointly (end-to-end fusion) is better than using image-derived scores as inputs of a separate clinical model (stacking).
+\end{keybox}
+
+\subsection{Scope and contributions}
+The partner's question (MNJ Institute of Oncology, project \#11) is naturally a \emph{paired} one: a baseline scan and a scan after chemotherapy. Public paired data exist (I-SPY and ACRIN-6698 at The Cancer Imaging Archive), but converting the raw DICOM series did not fit the schedule. This report therefore addresses only the \emph{pre-treatment} problem; no post-treatment image is assessed. Our contributions are:
+\begin{enumerate}[label=\arabic*.]
+  \item a controlled evaluation of whether DCE-MRI adds to clinical data (repeated nested cross-validation on 1\,098 patients, paired tests), showing that image-only models reach an OOF \auc\ of 0.53--0.62 and that the image's increment over clinical data is at best small ($+0.016$) and not robust across designs;
+  \item the diagnosis and repair of input defects that had made the first deep models fail, and a catalogue of tested ideas including the unsuccessful ones;
+  \item a reduced-scope audit of the final clinical model (explanations, fairness, robustness, uncertainty) and a reproducible code base with a frozen split and 89 automated tests.
+\end{enumerate}
+We do not claim a deployable model. Components that were implemented but never run on real data, or only planned, are marked as such in \cref{tab:status}.

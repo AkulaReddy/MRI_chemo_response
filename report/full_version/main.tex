@@ -1,0 +1,39 @@
+\input{preamble}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------------- front matter
+\pagenumbering{roman}
+\input{chapters/titlepage}
+\input{chapters/abstract}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+\input{chapters/abbreviations}
+
+% ---------------------------------------------------------------------------------- main matter
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/ch01_introduction}
+\input{chapters/ch02_literature}
+\input{chapters/ch03_data}
+\input{chapters/ch04_methods}
+\input{chapters/ch05_implementation}
+\input{chapters/ch06_results}
+\input{chapters/ch07_decisions}
+\input{chapters/ch08_discussion}
+\input{chapters/ch09_future}
+\input{chapters/ch10_conclusion}
+
+% ---------------------------------------------------------------------------------- back matter
+\appendix
+\input{chapters/appendices}
+
+\bibliographystyle{plainnat}
+\addcontentsline{toc}{chapter}{Bibliography}
+\bibliography{references}
+
+\end{document}

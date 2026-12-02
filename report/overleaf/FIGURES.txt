@@ -1,0 +1,24 @@
+WHICH IMAGE IS WHICH
+====================
+Upload the whole "figures" folder next to main.tex (Overleaf: Upload -> drag the folder, or upload overleaf_upload.zip as a new project).
+The file name starts with the figure number it gets in the report.
+
+Fig  File                              What it shows                                                   Section
+---  --------------------------------  --------------------------------------------------------------  -------
+1    fig01_mri_phases.jpg              One patient's MRI: pre-contrast, early and late phase + the     2 Data
+                                       RGB image fed to the models (tumour box and mask outlined)
+2    fig02_subtype_pcr.pdf             Subtype mix, pCR rate by subtype/cohort, age by cohort          2 Data
+3    (drawn inside main.tex, no file)  Project pipeline diagram                                         3 Approach
+4    (drawn inside main.tex, no file)  SimCLR pretraining and the clinical-offset residual model       3 Approach
+5    fig05_training_curves.pdf         The first image model does not learn (loss and validation AUC)  4.2
+6    fig06_saturation.png              Why: bright tumour pixels were clipped; tumour share of crop    4.2
+7    fig07_image_only_ceiling.pdf      OOF AUC of every image-only model, all in one band              4.3
+8    fig08_combat_check.pdf            Cohort can be recognised from features before ComBat, not after 4.3
+9    fig09_model_comparison.pdf        Main models side by side, OOF and validation AUC with CIs       4.4
+10   fig10_roc_pr_curves.pdf           ROC and precision-recall curves                                 4.4
+11   fig11_subgroup_auc.pdf            AUC within subtype and within cohort                            4.5
+12   fig12_fairness_groups.pdf         AUC, observed vs predicted rate, TPR/FPR by patient group       4.5
+13   fig13_robustness.pdf              Change in AUC under input errors; share of calls that flip      4.5
+14   fig14_uncertainty_policy.pdf      Three-zone decision policy, learning curve, uncertainty         4.5
+
+The 12 files in figures/ are the only ones main.tex needs. Everything is compiled with plain pdfLaTeX (Overleaf default), no .bib file.

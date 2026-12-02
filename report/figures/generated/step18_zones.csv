@@ -1,0 +1,7 @@
+set,scope,zone,n,share_of_patients,observed_pCR_rate,ci_lo,ci_hi
+oof,all,unlikely pCR (low risk),283,0.258,0.11,0.078,0.151
+oof,all,uncertain: defer,641,0.584,0.3,0.265,0.336
+oof,all,likely pCR (high),174,0.158,0.563,0.489,0.635
+val,all,unlikely pCR (low risk),45,0.254,0.156,0.077,0.288
+val,all,uncertain: defer,101,0.571,0.337,0.252,0.433
+val,all,likely pCR (high),31,0.175,0.387,0.237,0.562

@@ -1,0 +1,23 @@
+{
+ "vitonly_best": [
+  "vo_base_dinov2_b_sub_tumor_s0_1019-1903_nogit",
+  "vo_base_dinov2_b_sub_tumor_s1_1019-1932_nogit",
+  "vo_base_dinov2_b_sub_tumor_s2_1019-1957_nogit"
+ ],
+ "sweep": [
+  "vo_base_dinov2_b_sub_tumor_s0_1019-1903_nogit",
+  "vo_base_dinov2_b_sub_tumor_s0_1019-2026_nogit",
+  "vo_base_dinov2_b_sub_tumor_s0_1019-2037_nogit",
+  "vo_base_dinov2_b_sub_tumor_s0_1019-2048_nogit",
+  "vo_base_dinov2_b_sub_tumor_s0_1019-2107_nogit",
+  "vo_base_dinov2_b_sub_tumor_s0_1019-2136_nogit"
+ ],
+ "sweep_best": [
+  "vo_base_dinov2_b_sub_tumor_s0_1019-1903_nogit"
+ ],
+ "fusion": [
+  "vo_fusion_dinov2_b_sub_tumor_s0_1019-2205_nogit",
+  "vo_fusion_dinov2_b_sub_tumor_s1_1019-2215_nogit",
+  "vo_fusion_dinov2_b_sub_tumor_s2_1019-2226_nogit"
+ ]
+}

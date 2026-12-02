@@ -1,0 +1,209 @@
+\section{Experiments and results}
+\label{sec:res}
+\subsection{Headline results}
+\cref{tab:headline} gives the main numbers; the following subsections show how they came about. Three observations stand out. First, the clinical variables carry most of the signal: they lift the OOF \auc\ from 0.627 (subtype lookup) to 0.688, and tumour volume adds a little (0.696). Second, image-only models stay between 0.53 and 0.62 and below the lookup. Third, the best \auc\ obtained in the project is 0.71 (OOF 0.712 for the best stack and for the residual 3D CNN; validation 0.670 and 0.668), and it comes from adding a self-supervised image score to the clinical model, an increment of only $+0.016$. The single highest validation value, 0.713, came from one execution of the kinetic-map probe plus clinical variables; a repeat of the same notebook gave 0.698 and the OOF value was \emph{below} that of the clinical model alone, so we do not use it as the headline (\cref{sec:res:fusion}).
+
+\begin{table}[t]
+\centering
+\caption{Headline results. OOF: five repeats of five-fold CV on 1\,098 training patients (fewer repeats for deep models). Val.: 177 validation patients with 95\% CI. Rows come from different steps, whose baselines differ by 0.01--0.02 (folds, variables), so only differences within a step are tested.}
+\label{tab:headline}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Group} & \textbf{Model} & \textbf{OOF \auc} & \textbf{Val.\ \auc\ (95\% CI)}\\
+\midrule
+Baselines & Subtype lookup (three numbers) & 0.627 & 0.662 (0.58--0.74)\\
+ & Clinical logistic regression (10 variables) & 0.688 & 0.649\\
+ & \quad + tumour volume & 0.696 & 0.656\\
+\midrule
+Image only & Slice transformer, no auxiliary heads (step 12) & 0.618 & 0.580 (0.49--0.67)\\
+ & SimCLR 3D encoder, linear probe with ComBat (step 13) & 0.583 & 0.597\\
+\midrule
+Image + clinical & Clinical + volume + SimCLR score (best stack, step 13) & \textbf{0.712} & \textbf{0.670} (0.58--0.75)\\
+ & Clinical offset + residual 3D CNN (step 14) & \textbf{0.712} & 0.668 (0.58--0.75)\\
+ & Clinical + size + dataset paper's ViT, LR (step 16) & 0.697 & 0.672 (0.58--0.76)\\
+ & Clinical + size + fixed-input ViT, LR (step 16) & 0.699 & 0.684 (0.60--0.77)\\
+ & Kinetic-map probe + clinical, two executions (step 15) & 0.676 / 0.682 & 0.713 / 0.698\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Why the first image models failed}
+\label{sec:res:input}
+The first image-only ViT (masked-autoencoder initialisation, eight slices per patient) did not learn: validation \auc\ 0.530 (95\% CI 0.44--0.63), a training loss that fell only from 0.393 to 0.370 in ten epochs (about the 0.40 of a constant prediction of the 29\% base rate), nearly constant predictions (SD 0.03) and an \auc\ of 0.36 in I-SPY1. The fusion models F1 and F2 reached 0.678 and 0.690, but F2 already scored 0.658 at epoch~0, before any image weight was trained, so the score came from the clinical tokens. A flat loss (\cref{fig:curves-vit}) points to an input problem, not to overfitting, and step 3 measured it on the training patients (\cref{fig:saturation,fig:gallery}): (i)~the field of view varies from 70 to 315~mm, so the same 2~cm tumour spans 14 to 64 pixels; (ii)~the enhancing tumour saturates (57\%, 37\% and 13\% of its pixels are clipped in I-SPY1, I-SPY2 and Duke), which removes the contrast between wash-out and persistent enhancement; (iii)~with the fixed crop the tumour fills only 28--43\% of the input width (63--68\% with a tumour-scale crop); (iv)~end slices contain little tumour but carry the patient's label.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_curves_vit.pdf}
+\caption{(a)~Training loss of the image-only ViT on the first cache (it barely moves) and on the second cache (it falls). (b)~Validation \auc\ per epoch for the image-only ViT on both caches and for fusion models F1 and F2 (first cache); F2 starts at 0.66 before the image encoder contributes. (c)~Three seeds of the DINOv2 fusion model of step 7 and the best image-only ViT setting.}
+\label{fig:curves-vit}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{step3_saturation.png}
+\caption{Left: fraction of tumour pixels saturated, by normalisation and cohort (the first column is the loss already present in the first cache). Right: tumour share of the input width by crop.}
+\label{fig:saturation}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\linewidth]{step3_norm_gallery.jpg}
+\caption{The same middle tumour slice of four I-SPY1 training patients (rows: two non-responders, two responders) under each of the nine normalisations (columns; white contour: tumour mask). The \texttt{sub}, \texttt{kinetic} and \texttt{pre\_ref} variants show the tumour without saturating it.}
+\label{fig:gallery}
+\end{figure}
+
+A second cache (0.7~mm pixels, raised clip ceiling) made the network learn (training \auc\ 0.87) but it then overfitted (validation 0.559). Thirteen further runs in three sweeps (regularisation, trained blocks, early-phase input, other backbones, I-SPY-only training) all gave validation \auc\ 0.52--0.65 with no significant paired difference from their baseline. Tuning by Optuna on the validation set was rejected, since after about 50 trials the best validation \auc\ is inflated by roughly 0.05 by chance; from then on models were ranked by cross-validation on the training patients.
+
+\subsection{Image-only models reach a common ceiling}
+\label{sec:res:imageonly}
+\cref{fig:ceiling} shows the OOF \auc\ of every image-only model: hand-crafted radiomics (0.54--0.59), frozen ViT/DINOv2 embeddings over all tumour slices (0.58--0.60), a slice transformer (0.60--0.62), SimCLR 3D encoders (0.58), the residual network alone (0.58) and the dataset paper's ViT (0.55--0.57). Designs that differ in input, architecture and training all fall in 0.53--0.62, and all are below the subtype lookup (0.627). Within cohorts the image models were near chance in Duke and in I-SPY1. We read this convergence as the main empirical regularity of the project: it points to the information in the data, not to the choice of model.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig_image_only_ceiling.pdf}
+\caption{OOF \auc\ of all image-only models (shaded: their range, 0.53--0.62). All are below the subtype lookup (0.627) and the clinical-plus-volume model (0.696).}
+\label{fig:ceiling}
+\end{figure}
+
+\cref{tab:ablate} lists the design choices we tested, each against exactly the alternative it replaces. Self-supervised pretraining is the only choice with a clear positive effect on the image signal (OOF \auc\ 0.583 versus 0.528 with random weights, validation 0.597 versus 0.478), and it still leaves the image-only model below the lookup. N4 + Ny\'ul standardisation, auxiliary HR/HER2 heads and per-subtype stacking hurt; peritumoral rings, habitats, learned attention and per-slice normalisation did nothing. We have no tested explanation for the loss from N4 + Ny\'ul; a plausible, untested hypothesis is that part of the signal is absolute, protocol-linked intensity that standardisation removes.
+
+\begin{table}[t]
+\centering
+\caption{Design choices tested, each against the alternative it replaces: paired difference of \auc\ ($b-a$) with 95\% bootstrap CI where available. OOF: 1\,098 patients; Val.: 177 patients. $p$ values are uncorrected.}
+\label{tab:ablate}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Design choice ($a\to b$)} & \textbf{Set} & \textbf{$\Delta$ \auc\ (95\% CI)} & \textbf{$p$} & \textbf{Verdict}\\
+\midrule
+Previous normalisation $\to$ N4 + Ny\'ul (radiomics) & OOF & $-0.053$ ($-0.076$, $-0.030$) & $<$0.001 & hurt\\
+Tumour $\to$ + peritumoral rings & OOF & $-0.009$ ($-0.038$, $+0.020$) & 0.57 & none\\
++ rings $\to$ + habitats & OOF & $+0.011$ ($-0.007$, $+0.026$) & 0.20 & none\\
+ViT on 8 mid slices $\to$ all slices (with subtype) & OOF & $+0.008$ ($0.000$, $+0.015$) & 0.048 & small\\
+No ComBat $\to$ ComBat, image-only radiomics & OOF & $+0.051$ ($+0.025$, $+0.076$) & $<$0.001 & helps\\
+No ComBat $\to$ ComBat, with subtype & OOF & $-0.003$ / $-0.005$ & 0.72 / 0.49 & none\\
+Volume $\to$ per-slice reference, 3D features & Val. & $-0.042$ & 0.050 & hurt\\
+Mean pooling $\to$ attention / transformer over slices & OOF & $+0.003$ / $-0.011$ & 0.78 / 0.25 & none\\
+Without $\to$ with auxiliary HR/HER2 heads & OOF & $-0.022$ ($-0.041$, $-0.002$) & 0.022 & hurt\\
+Random weights $\to$ SimCLR pretraining (image-only) & OOF & $+0.054$ ($+0.008$, $+0.106$) & 0.028 & helps\\
+One level-2 model $\to$ one per subtype & OOF & $-0.014$ & 0.006 & hurt\\
+Clinical offset $\to$ + residual 3D CNN & OOF & $+0.010$ ($-0.003$, $+0.022$) & 0.14 & none\\
+Clinical + size $\to$ + dataset paper's ViT scores (RF) & OOF & $-0.003$ & 0.75 & none\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Harmonisation.} \cref{fig:combat} shows that before ComBat the cohort could be recognised from the features with a macro \auc\ of 0.93--0.95 (hand-crafted) and 0.97--0.99 (embeddings), and afterwards at 0.55--0.58 and 0.45--0.49. ComBat therefore removed the site signal but did not improve prediction (32 same-feature pairs: differences between $-0.047$ and $+0.021$, all $p\geq0.2$); it helps image-only models only because they otherwise partly predict the site. A flaw we found and fixed: running ComBat with HR/HER2 as covariates preserved subtype information in the ``image-only'' features and inflated that model to 0.709, a number that is not a radiomics result. A harmonisation step can leak the very information whose contribution is being tested.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\linewidth]{fig_combat_check.pdf}
+\caption{Macro one-versus-rest \auc\ of recognising the cohort from the features before and after ComBat (five-fold CV, training patients): hand-crafted features (step 9) and frozen ViT embeddings (step 10).}
+\label{fig:combat}
+\end{figure}
+
+\paragraph{Qualitative check.} The learned slice attention of step 12 (\cref{fig:attention}) is spread over the stack and, in these six examples, often largest for the first slices (small tumour area) rather than for the central slices; we draw no general conclusion, but it agrees with the quantitative result that learned weighting adds nothing. No Grad-CAM, occlusion or saliency maps of the image encoders were produced on real data (the code exists but was only tested on synthetic data), so we cannot claim that an image score ``looks at the tumour''.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{step12_attention_examples.png}
+\caption{Attention weights of the slice-attention model (bars) and relative tumour area per slice (red) for six I-SPY1 validation patients.}
+\label{fig:attention}
+\end{figure}
+
+\subsection{Image plus clinical data}
+\label{sec:res:fusion}
+\paragraph{Stacking.} Going from the lookup to the clinical regression gains $+0.061$ OOF \auc\ (95\% CI $+0.034$ to $+0.089$); adding tumour volume gains $+0.008$ ($p=0.17$); adding the SimCLR score on top of clinical and volume gains $+0.016$ (OOF CI $+0.003$ to $+0.029$, $p=0.028$; validation $+0.014$, $p=0.16$), giving the best stack (OOF 0.712, validation 0.670). The residual 3D CNN reaches the same OOF value (0.712 versus 0.703 for its clinical offset alone: $+0.010$, $p=0.14$) and raises the mean \auc\ within subtypes from 0.601 to 0.628. This is the most informative result for H1, but three cautions apply: it is one of many comparisons (the project contains well over a hundred; a Bonferroni threshold over 18 selected paired comparisons would be $0.05/18=0.0028$), the validation estimate is not significant, and the other 3D designs did not reproduce it with significance. We regard it as a hypothesis for further testing, not as an established effect. \cref{fig:zoo} places the main models side by side.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\linewidth]{fig_model_zoo.pdf}
+\caption{OOF (left) and validation (right) \auc\ with 95\% bootstrap intervals for the main models of steps 11--16, recomputed from the saved patient-level predictions. Dashed: subtype lookup; dotted: chance.}
+\label{fig:zoo}
+\end{figure}
+
+\paragraph{Validation versus out-of-fold evidence.} Two earlier results illustrate why the OOF analysis is primary. Fine-tuning a DINOv2 fusion model (step 7) reached a validation \auc\ of 0.707 for a three-seed ensemble ($+0.054$ over the clinical baseline, DeLong $p=0.019$), but the best epoch was selected on validation and was epoch~0 (frozen encoder) in two seeds, and cross-validated designs did not support it. The kinetic-map encoder (step 15) raised validation \auc\ from 0.652 to 0.713 ($p=0.047$) in one execution and to 0.698 ($p=0.16$) in a repeat of the same notebook, while the OOF comparison on 1\,098 patients had the \emph{opposite} sign ($-0.018$ and $-0.013$): the run-to-run variability of the validation estimate alone is 0.015.
+
+\paragraph{The dataset paper's pipeline.} The BreastDCEDL paper reports an \auc\ of 0.94; this concerns HR+/HER2$-$ I-SPY2 test patients with clinical features ($N=40$, 5 \pcr+; always predicting ``no \pcr'' already gives 87.5\% accuracy). Reproduced on our data under our rules (step 16), the ViT scores added nothing to clinical plus size (OOF $-0.003$, $p=0.75$ for the random-forest stage; $\leq0.001$ in absolute value for the logistic-regression versions), and the image-only ViT scored 0.553 (paper-style input) and 0.565 (fixed input) OOF. The treatment-arm and MammaPrint inputs that explain much of the paper's 0.85 are not in the public metadata. This does not show that the paper's numbers are wrong for the information it had. \cref{fig:slices16} shows the paper-style input and our fixed input.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{step16_slice_examples.jpg}
+\caption{The two ViT inputs of step 16 for six patients: the paper's (top; native-pixel crop, per-image intensity scaling) and the fixed input (bottom; common 100~mm field of view, one window per patient), which preserves the colour of the enhancement and shows the tumour larger.}
+\label{fig:slices16}
+\end{figure}
+
+\paragraph{Discrimination, calibration and operating points.} \cref{fig:rocpr,fig:cal} show the best stack and reference models. The clinical and stacked curves are close and clearly above the image-only curve. The stack is well calibrated (ECE 0.024 OOF and 0.038 validation; Brier 0.184 and 0.194), and \auprc\ is 0.490 (OOF) and 0.486 (validation) against a prevalence of 0.29--0.30. With the threshold fixed on OOF predictions at the Youden optimum (0.284) the stack detects 72\% of responders at a specificity of 60\% (68\% and 54\% on validation; PPV 0.43 and 0.39). Fixing the specificity at 90\% (threshold 0.413) it detects only 30\% of responders (25\% on validation; PPV 0.55 and 0.52), so roughly three of four responders are missed. At a threshold of 0.5, validation accuracy of all models (0.605--0.718) is at or below the 0.701 of always predicting ``no \pcr''.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_roc_pr.pdf}
+\caption{ROC (a, b) and precision--recall (c, d) curves, OOF ($n=1\,098$) and validation ($n=177$), for the subtype lookup, clinical plus volume, the SimCLR image-only score and the best stack. Legend values are ROC \auc.}
+\label{fig:rocpr}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_calibration.pdf}
+\caption{Reliability of clinical plus volume and of the best stack (quantile bins), OOF (a) and validation (b), with the distribution of the stack's score by outcome (c).}
+\label{fig:cal}
+\end{figure}
+
+\subsection{Subgroups and trust analysis}
+\label{sec:res:trust}
+\paragraph{Subgroups.} \cref{fig:subgroups} gives \auc\ within subtype and cohort. The stack's within-subtype \auc\ is 0.61 (HR+/HER2$-$), 0.64 (HER2+) and 0.61 (TN) against 0.56, 0.62 and 0.57 for clinical plus volume, and its within-cohort \auc\ is 0.73 (Duke), 0.78 (I-SPY1) and 0.70 (I-SPY2). The SimCLR image score alone has a within-subtype \auc\ of 0.55--0.61 (above chance, consistent with a small increment beyond subtype) but within cohorts 0.60 (I-SPY2), 0.54 (Duke) and 0.46 (I-SPY1).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_subgroups.pdf}
+\caption{\auc\ within subtype and within cohort, OOF (a) and validation (b). The lookup is constant within a subtype, so its within-subtype \auc\ would be 0.5 by construction; its OOF values below 0.5 are a leave-out artefact (a patient's own label is excluded from the training rate of their subtype), not a property of the data.}
+\label{fig:subgroups}
+\end{figure}
+
+\paragraph{Scope of the audit.} Steps 17--18 ran on Kaggle on 1 December \emph{without} the predictions of steps 11--16 attached, so the audited model is a calibrated bagged ensemble (logistic regression and gradient boosting) refitted on 13 inputs: 12 clinical and size variables and \emph{one} image score (the hand-crafted kinetic score). It is essentially a clinical model (OOF \auc\ 0.715--0.718; validation 0.654--0.655, 95\% CI 0.56--0.73, not different from the lookup's 0.662: $-0.008$, $p=0.80$). The findings below describe this clinical model and say nothing about the image encoders.
+
+\paragraph{What the model relies on.} Removing HR and HER2 costs 0.112 \auc\ (95\% CI 0.071--0.148); removing tumour size 0.031 (0.017--0.045); removing demographics $-0.001$ ($p=0.94$) and the image score 0.000 ($p=0.98$). The effects agree with clinical knowledge: HR+ and larger tumours lower, HER2+ and younger age raise the odds of \pcr. The patient-level cards of \cref{fig:cards} show that confident right and confident wrong predictions look alike (HER2+ patients whose receptor status drives the prediction) and that the image score contributes little; at the balanced threshold the missed responders (97 of 321) are 66\% HR+/HER2$-$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\linewidth]{step17_patient_cards.png}
+\caption{Additive contributions of each input to the log-odds of \pcr\ for six validation patients (green raises, red lowers): confident and right (top; bottom left) and confident and wrong (bottom middle and right).}
+\label{fig:cards}
+\end{figure}
+
+\paragraph{Fairness.} \cref{fig:fair} gives \auc, rates and flag rates by group. Subtype differences are large (flag rate 0.4\% for HR+/HER2$-$ versus 75--76\% for HER2+ and TN) but follow the base rates (14\%, 43\%, 37\%); the clinically relevant fact is that, at the balanced threshold, essentially no HR+/HER2$-$ responder is flagged. \auc\ gaps by age (0.72 versus 0.71), menopausal status (0.73 post versus 0.68 pre) and race (0.69 Black versus 0.73 White; gap $-0.04$, CI $-0.14$ to $+0.06$) have intervals that include zero, which is not proof of fairness because the Black ($n=179$) and other/unknown ($n=84$) groups are small; the true-positive rate was 0.58 versus 0.72 (gap $-0.14$, CI $-0.30$ to $+0.01$). Calibration differs between cohorts (baseline-risk test $p=0.003$): the same score does not mean the same risk in each cohort. Removing age, menopause and race left the \auc\ unchanged (0.718 versus 0.717).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_fairness_groups.pdf}
+\caption{OOF performance of the audited clinical model by group. (a)~\auc\ with 95\% CI. (b)~Observed (grey) and mean predicted (colour) \pcr\ rate. (c)~True-positive (colour) and false-positive rate (grey) at the balanced threshold.}
+\label{fig:fair}
+\end{figure}
+
+\paragraph{Robustness and unseen sites.} Held-out inputs were perturbed and re-scored without retraining (\cref{fig:robust}). Nine of 14 single perturbations cost less than 0.01 \auc. Receptor misclassification is the most damaging: HR/HER2 misread in 5\%, 10\% and 20\% of patients reduces the OOF \auc\ by 0.012, 0.028 and 0.065 (0.718 to 0.653); tumour-size errors of 28\% and 65\% cost 0.012 and 0.014; a realistic combination of errors costs 0.029 and flips 8\% of calls. The model is insensitive to noise on the image score because it hardly uses it. In leave-one-cohort-out validation the \auc\ was 0.719 (Duke), 0.754 (I-SPY1) and 0.681 (I-SPY2), so the \emph{ranking} transfers, but the calibration does not (Duke: observed \pcr\ rate 0.21 versus predicted 0.35; I-SPY2: 0.32 versus 0.23). A random-effects meta-analysis over the three cohorts gives a prediction interval for a new site of 0.18--1.00, i.e.\ nothing useful can be promised for a fourth hospital; and since all cohorts come from one release, this is not an external validation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_robustness.pdf}
+\caption{Robustness of the audited model (OOF, cross-fitted). (a)~Change in \auc\ under each perturbation with paired 95\% CI. (b)~Share of patients whose call flips.}
+\label{fig:robust}
+\end{figure}
+
+\paragraph{Uncertainty and decision policy.} Of the total predictive uncertainty (0.786 bits), 97.5\% is aleatoric and only 2.5\% epistemic; the \auc\ with 25\%, 50\%, 75\% and 100\% of the training data was 0.685, 0.710, 0.709 and 0.718, so more data of this kind will not help. A three-zone policy (\cref{fig:policy}a) split the validation patients into 25\% ``unlikely \pcr'' (observed \pcr\ 16\%), 57\% ``uncertain: defer'' (34\%) and 18\% ``likely \pcr'' (39\%); deferring the most uncertain patients did not improve the \auc\ on the answered patients. At the balanced threshold fixed on OOF (0.312) sensitivity and specificity are 0.70/0.66 (OOF) and 0.68/0.60 (validation; PPV 0.42, NPV 0.82); at the rule-out threshold (sensitivity $\geq90\%$) 0.90/0.33 and 0.85/0.36; at the rule-in threshold (specificity $\geq90\%$) 0.28/0.91 and 0.25/0.84 (\cref{fig:thr}). OOF net benefit is positive and above treating everybody for thresholds from 0.15 to 0.60, but on validation it exceeds both default strategies (treat all, treat none) only between 0.20 and 0.40.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_thresholds.pdf}
+\caption{Operating characteristics of the audited model across probability thresholds (solid: OOF; dashed: validation). (a)~Sensitivity and specificity. (b)~PPV and NPV. (c)~Net benefit of the model and of flagging everybody.}
+\label{fig:thr}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_policy_uncertainty.pdf}
+\caption{(a)~Observed \pcr\ rate in the three zones of the decision policy (patients per zone at the base of each bar). (b)~Learning curve of the audited model. (c)~Error rate by quintile of model uncertainty (OOF).}
+\label{fig:policy}
+\end{figure}

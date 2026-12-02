@@ -1,0 +1,17 @@
+{
+ "name": "dinov2_b + sub + tumour crop (probe #1)",
+ "overrides": [
+  "model.backbone=dinov2_b",
+  "optim.lr_backbone=1.0e-5",
+  "data.norm=sub",
+  "data.crop=tumor",
+  "model.pool=gap"
+ ],
+ "fusion_overrides": [
+  "model.backbone=dinov2_b",
+  "optim.lr_backbone=1.0e-5",
+  "data.norm=sub",
+  "data.crop=tumor",
+  "model.pool=gap"
+ ]
+}

@@ -1,0 +1,59 @@
+\chapter{Literature Review and Scientific Motivation}
+\label{ch:lit}
+
+This chapter summarises what is established in the literature on predicting \pcr\ from breast MRI, and then states the gap that motivated our experiments. We distinguish carefully between (i)~findings reported by the cited authors, (ii)~values that we transcribed from the original papers or from the dataset authors' public code while preparing the project (these are marked ``as recorded in our notes'' because we could confirm that the paper exists but did not re-derive the numbers), and (iii)~our own hypotheses. We do not rely on any reference that we could not locate.
+
+\section{Clinical and imaging predictors established before deep learning}
+Receptor subtype is the dominant clinical predictor of \pcr\ \citep{houssami2012subtype,cortazar2014pcr}. Beyond subtype, tumour size, grade, proliferation markers, nodal status and, in I-SPY2, the treatment arm and gene-expression scores influence the outcome; most of these are \emph{not} recorded in the public dataset used here (Chapter~\ref{ch:data}). Imaging contributed early evidence: in the I-SPY~1 trial, serial MRI tumour volume and later FTV tracked response better than clinical measurements \citep{hylton2012mri,hylton2016ftv}. These results use measurements \emph{during} therapy, when changes in tumour volume are already visible; they do not establish that a single baseline scan is informative beyond subtype.
+
+\section{Hand-crafted (radiomic) approaches}
+Radiomics extracts predefined shape, intensity and texture descriptors from a segmented region and feeds them to a conventional classifier. For breast DCE-MRI, \citet{braman2017peri} analysed 117 patients and reported that features from the tumour together with a surrounding peritumoral band reached an \auc\ of 0.74 in an independent test set (0.78 in training), and that models specific to receptor subtypes performed better, with the notable observation that peritumoral heterogeneity differed between responders and non-responders in HR+/HER2$-$ disease. \citet{liu2019radiomics} developed a multiparametric-MRI radiomics signature in a four-hospital cohort of 586 patients with an \auc\ of 0.79 for their best signature. These studies motivated two of our feature families (peritumoral rings and kinetic ``habitats'', Section~\ref{sec:meth:radiomics}). Both are, however, retrospective and of moderate size, and the multiparametric signature of Liu et al.\ uses sequences beyond the three DCE phases available to us.
+
+\section{Deep learning: CNNs, transformers and multimodal fusion}
+\paragraph{Convolutional and multimodal models.} \citet{joo2021multimodal} trained deep models in a retrospective study of 536 patients and found that fusing MRI-derived features with clinical data (best \auc\ 0.888 in their validation set) outperformed image-only models; their clinical-only model already reached 0.827, which illustrates how large the clinical baseline can be in a given cohort. \citet{nishizawa2025attention} proposed a 3D ResNet-50 \citep{hara2018resnet3d} operating on first post-contrast volumes at two time points (baseline and after chemotherapy) fused with clinical variables by an attention block, trained on I-SPY2 and tested externally on I-SPY1. As recorded in our notes from the paper and its public code, the internal \auc\ was 0.73 and the external \auc\ 0.71, and on the external cohort a clinical-only model scored the same as the fused model (0.71); feature-shuffling indicated that HER2 and HR drove most of the performance. We also found that the authors' public repository is incomplete and does not run as published (missing modules, empty file paths), so it could only serve as an architectural reference.
+
+\paragraph{Vision transformers on BreastDCEDL.} The authors of the BreastDCEDL data release \citep{fridman2025breastdcedl} fine-tuned a ViT \citep{dosovitskiy2021vit} on RGB images built from the pre-contrast, early and late post-contrast phases. As recorded in our notes, their image-only model reached an \auc\ of 0.72 over their test patients (0.78 in I-SPY2, 0.68 in I-SPY1 and 0.54 in Duke), and a second-stage random forest that added clinical variables, tumour volumes and, for I-SPY2, the MammaPrint score and treatment-arm indicators reached 0.85 in I-SPY2. Reading their code, we found that the high headline numbers for subgroups (for instance 0.94 in 40 HR+/HER2$-$ patients) rest on very few positive cases (5), that the second-stage features are mostly non-imaging, and that the published inference code converts images to floating point without the intended 8-bit conversion (Section~\ref{sec:impl:debug}). These observations shaped our decision to re-implement every baseline and to report published numbers only as context (decision D-004).
+
+\paragraph{Slice-based transformers.} \citet{mullerfranzes2025mst} proposed the Medical Slice Transformer: a frozen 2D self-supervised encoder, DINOv2 \citep{oquab2024dinov2}, embeds every slice and a small transformer combines the slice embeddings. On a breast-MRI diagnosis task with 651 patients they report a higher \auc\ than a 3D ResNet (0.94 vs.\ 0.91 in the preprint). This approach is attractive for small data because few parameters are trained, and we tested it as step~12.
+
+\section{Representation learning without labels}
+Pretrained encoders reduce the need for labelled medical data. Masked autoencoders \citep{he2022mae} and DINOv2 \citep{oquab2024dinov2} provide generic 2D features; contrastive methods such as SimCLR \citep{chen2020simclr} learn representations by making two augmentations of the same image similar and different images dissimilar, which allows the \emph{unlabelled} patients of a cohort to be used. Domain-adversarial training \citep{ganin2016dann} removes information about the acquisition domain from a representation by a gradient-reversal layer. Feature-wise modulation \citep{perez2018film} conditions image features on tabular variables. We use all three ideas (Chapter~\ref{ch:methods}).
+
+\section{Harmonisation and normalisation of multi-site MRI}
+MRI intensities are not standardised, and radiomic features depend on voxel size and protocol \citep{zwanenburg2020ibsi}. Bias-field correction \citep{tustison2010n4} and piecewise-linear histogram standardisation \citep{nyul2000standard} act on the image; ComBat \citep{johnson2007combat}, originally proposed for gene-expression batch effects and adapted to imaging features \citep{orlhac2022combat}, estimates an additive and a multiplicative batch effect per feature by empirical Bayes. A known pitfall is that covariates preserved by ComBat can carry label-related information into the harmonised features; we met this pitfall in practice (Section~\ref{sec:res:radiomics}).
+
+\section{Multi-centre benchmarks and external validation}
+The MAMA-MIA dataset \citep{garrucho2025mamamia} gathers 1\,506 pre-treatment DCE-MRI cases from four TCIA collections (which overlap with those of BreastDCEDL) with expert-corrected tumour segmentations, and the associated challenge \citep{garrucho2026challenge} asked participants to predict \pcr\ from pre-treatment MRI alone, training on US data and testing on 574 external cases from three European centres (27.9\% \pcr). The organisers report substantial performance variability under external testing and examine fairness across age, menopausal status and breast density. Our own notes, written while planning, record the organisers' observation that image-only \pcr\ prediction was close to chance in the external hospitals; we have not independently verified the quoted figures and therefore only use this as qualitative context.
+
+\section{Limitations of the existing literature}
+The following limitations recur across the studies above and bear directly on how we designed our evaluation.
+\begin{itemize}
+  \item \textbf{Small, retrospective cohorts} with internal or limited external validation only, so that optimism and site effects are confounded with real signal.
+  \item \textbf{Weak or absent clinical baselines.} The performance of a model that sees only receptor status and a few clinical variables is often not reported, although it can match the fused model externally \citep{nishizawa2025attention} or be very high in a given cohort \citep{joo2021multimodal}.
+  \item \textbf{Inconsistent splits and test-set reuse}, and no paired statistical comparison on the same patients.
+  \item \textbf{Unspecified or irreproducible preprocessing}, including normalisation, cropping and slice selection.
+  \item \textbf{Rare reporting of calibration, subgroup behaviour, robustness and uncertainty}, in contrast with the recommendations of \citet{collins2024tripodai} and \citet{vancalster2019calibration}.
+\end{itemize}
+
+\section{The scientific gap and our hypotheses}
+\label{sec:lit:gap}
+We summarise in Table~\ref{tab:gap} what the literature establishes and what we hypothesised. Our planning documents formulated the original contribution as the \emph{end-to-end fusion of ViT image embeddings with clinical features}, plus a localisation step to make the pipeline usable on unannotated scans; neither the BreastDCEDL paper (two-stage fusion through scalar scores) nor Nishizawa et al.\ (end-to-end fusion with a 3D CNN) had done this. As the experiments of Chapter~\ref{ch:results} show, this hypothesis was \emph{not} confirmed in a robust way: image-only signal was weak, and the contribution of the image to a clinical model was small. The project consequently evolved from ``build a better fusion model'' to ``establish, with a statistically adequate design, how much the image adds, and under which conditions it can be trusted''.
+
+\begin{table}[t]
+\centering
+\caption{Established findings versus our hypotheses and interpretations. ``Established'' items are reported by the cited authors; the right-hand column states what we hypothesised and what we later found.}
+\label{tab:gap}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Established in the literature} & \textbf{Our hypothesis / interpretation (and outcome)}\\
+\midrule
+Subtype is the strongest predictor of \pcr\ \citep{houssami2012subtype}. & Any image model must beat a subtype-only baseline; we operationalised this as the subtype lookup. \emph{Outcome:} no image-only model beat it.\\
+Peritumoral and heterogeneity features carry information in a retrospective cohort of 117 patients \citep{braman2017peri}. & Rings and habitats will add on multi-cohort data. \emph{Outcome:} no significant gain (Section~\ref{sec:res:step11}).\\
+ViT features help on BreastDCEDL \citep{fridman2025breastdcedl}; clinical-only can equal fused models externally \citep{nishizawa2025attention}. & End-to-end ViT--clinical fusion beats a clinical-plus-size model (H2). \emph{Outcome:} the best validation result was not confirmed by cross-validation.\\
+Slice-level transformers help in 3D MRI diagnosis \citep{mullerfranzes2025mst}. & Learned slice attention beats averaging for \pcr. \emph{Outcome:} no difference (Section~\ref{sec:res:step12}).\\
+Self-supervised pretraining and ComBat are standard remedies for small, multi-site data \citep{chen2020simclr,johnson2007combat}. & Pretraining on unlabelled volumes helps more than random weights; ComBat lifts the Duke cohort. \emph{Outcome:} pretraining helped (image-only $+0.054$); ComBat removed the site signal but did not lift prediction.\\
+External pCR prediction from images alone generalises poorly \citep{garrucho2026challenge}. & The image's role is to add a small increment to clinical data, so evaluation must be powered to detect $\approx$0.02 AUC. \emph{Outcome:} a $+0.016$ increment was found once; replication is mixed.\\
+\bottomrule
+\end{tabularx}
+\end{table}

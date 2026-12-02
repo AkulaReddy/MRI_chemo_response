@@ -1,0 +1,23 @@
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+  \tikzset{wb/.style={box,text width=3.3cm}}
+  \node[wb,text width=2.4cm] (data) at (0,0) {BreastDCEDL\\2\,070 patients\\3 DCE phases};
+  \node[wb,text width=2.4cm] (cache) at (3.5,0) {Caches\\(crop, resample,\\normalise)};
+  \node[wb] (hand) at (8.0,3.2) {Hand-crafted features\\+ ComBat\\(steps 9, 11)};
+  \node[wb] (d2) at (8.0,0) {2D deep encoders\\(ViT, DINOv2, ResNet,\\slice transformer)\\(steps 4--8, 10, 12, 16)};
+  \node[wb] (d3) at (8.0,-3.2) {3D self-supervised\\encoders, residual CNN\\(steps 13--15)};
+  \node[wb,text width=2.6cm] (l1) at (12.6,1.6) {Level 1:\\out-of-fold\\image scores};
+  \node[wb,text width=2.4cm] (clin) at (13.1,-1.6) {Clinical variables\\+ tumour volume};
+  \node[hl,text width=2.8cm] (l2) at (16.8,0) {Level-2 model\\(logistic regression)\\\emph{final prediction}};
+  \node[wb,text width=8.0cm] (ev) at (14.6,-4.6) {Evaluation: out-of-fold AUC, validation, paired tests,\\calibration, subgroups, robustness (steps 17--18)};
+  \draw[arr] (data) -- (cache);
+  \draw[arr] (cache.east) -- (hand.west);
+  \draw[arr] (cache.east) -- (d2.west);
+  \draw[arr] (cache.east) -- (d3.west);
+  \draw[color=navy!75,thick] (hand.east) -- (10.6,3.2) -- (10.6,-3.2) -- (d3.east);
+  \draw[color=navy!75,thick] (d2.east) -- (10.6,0);
+  \draw[arr] (10.6,1.6) -- (l1.west);
+  \draw[arr] (l1.east) -| (l2.north);
+  \draw[arr] (clin.east) -| (l2.south);
+  \draw[arr] (l2.east) -- ++(1.0,0) |- (ev.east);
+\end{tikzpicture}}

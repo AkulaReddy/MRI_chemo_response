@@ -1,0 +1,11 @@
+\section{Conclusion}
+\label{sec:concl}
+We asked whether pre-treatment breast DCE-MRI predicts pathological complete response beyond what routine clinical data already give. With a frozen split, repeated nested cross-validation on 1\,098 patients and paired tests against a three-number subtype lookup, the answer on this dataset is: only marginally, if at all.
+\begin{enumerate}[label=\arabic*.]
+  \item Image-only models of very different design converge on an OOF \auc\ of 0.53--0.62 and none beats the subtype lookup (0.627 OOF, 0.662 validation).
+  \item Clinical variables explain most of the performance (OOF \auc\ 0.688; 0.696 with tumour volume).
+  \item The best model, clinical variables plus volume plus a self-supervised 3D score, reaches an OOF \auc\ of 0.712 and a validation \auc\ of 0.670; the image's increment of $+0.016$ (95\% CI 0.003--0.029) is small, nominally significant once, and not reproduced consistently, so we regard it as exploratory.
+  \item Self-supervised pretraining was the only design choice with a clear positive effect on the image signal; N4 + Ny\'ul, peritumoral rings, habitats, per-slice normalisation, learned attention and auxiliary heads gave no gain or hurt; ComBat removed the site signal without improving prediction.
+  \item The audit of the clinical model shows plausible, subtype-dominated explanations, cohort-dependent calibration, robustness except to receptor misclassification, and mostly irreducible uncertainty.
+\end{enumerate}
+Two lessons stand out. The \emph{comparator defines the result}: against chance most models work, against a three-row subtype table almost none do. And with about a thousand patients the evaluation design matters more than the architecture. The conclusions concern this dataset and a pipeline that used clipped 8-bit caches, dataset-provided tumour regions and an unread test partition; they do not bound the information content of DCE-MRI. The pragmatic next step is better data and external validation before more complex image models.

@@ -1,0 +1,39 @@
+\chapter{Future Scope}
+\label{ch:future}
+
+The directions below follow from the limitations of Chapter~\ref{ch:discussion}. We label each item by its status in this project: \tagsyn\ means that code exists and was tested on synthetic data but has no real-data result; \tagplan\ means that it is a proposal only. Nothing in this chapter has been implemented with real-data results unless stated.
+
+\section{Dataset size and diversity}
+The most direct way to resolve whether the image adds a small increment is more statistical power: the minimum detectable \auc\ difference is about 0.045 on 1\,098 patients and about 0.12 on 177, and detecting $+0.02$ would require several thousand patients (our power table gives about 5\,500 for the out-of-fold analysis). \tagplan\ Candidate sources are the full MAMA-MIA release with its 1\,506 expert-segmented cases \citep{garrucho2025mamamia} and the TCIA collections from which BreastDCEDL was derived, provided that duplicates of our patients are removed, and, above all, a cohort with richer clinical variables. Variables that are absent here but known to matter (grade, Ki-67, nodal status, treatment arm, genomic scores) should be collected prospectively at the clinical partner. A second axis of diversity is the scanner and protocol: the current cohorts cover US sites only.
+
+\section{Temporal imaging and the use of pre- and post-treatment MRI}
+The clinically motivated problem is the \emph{paired} one (Stage~2). Feasibility was verified: about 870 labelled I-SPY2 pairs (baseline T0 and pre-surgery T3, from I-SPY2 and ACRIN-6698) plus 148--171 I-SPY1 pairs, in total about 1\,020--1\,040. \tagplan\ A realistic design would (i)~keep every patient's existing partition (D-014), so that Stage~1 weights can initialise Stage~2 without leakage; (ii)~convert the DICOM series to volumes by a process-and-discard pipeline; (iii)~select the unilateral cropped DCE series; (iv)~localise the baseline tumour and transfer the tumour bed to the post-treatment scan, treating an empty post-treatment segmentation as a feature; and (v)~model $[f_{\mathrm{pre}},f_{\mathrm{post}},f_{\mathrm{post}}-f_{\mathrm{pre}},\mathbf{c}]$ with a shared encoder, with the ``$\Delta$ functional tumour volume plus clinical'' logistic regression and a 3D CNN on both time points as baselines. The effort was estimated at four to six additional weeks. Mid-treatment time points (T1, T2) would permit early-response prediction, which is the third clinical use case of Chapter~\ref{ch:intro}.
+
+\section{Feature representation}
+\begin{itemize}
+  \item \textbf{Raw intensity pipeline.} \tagsyn\ The raw (unclipped) caches and the native-slice cache v3 exist as code. Re-running the key experiments (kinetic features, 3D SimCLR, stacking) on them is the cheapest test of hypothesis (iii) of Section~\ref{sec:disc:limits}, that saturation and scale removed signal.
+  \item \textbf{Richer kinetics and context.} With more than three dynamic phases (the I-SPY series have up to eleven), full pharmacokinetic or curve-shape descriptors can be computed; with full-field-of-view images, background parenchymal enhancement and the contralateral breast become available. \tagplan
+  \item \textbf{Multi-task and multi-target learning.} Predicting residual cancer burden or recurrence-free survival (as in the I-SPY literature) in addition to \pcr, which uses more of the information in each patient. \tagplan
+  \item \textbf{Radiomic reproducibility.} A feature-stability analysis under re-segmentation and scanner change before further feature engineering. \tagplan
+\end{itemize}
+
+\section{Model architectures}
+\begin{itemize}
+  \item \textbf{Domain-generalisation methods} beyond the protocol-adversarial head, evaluated with and without the adversary (our residual-model experiment has no such control). \tagplan
+  \item \textbf{Medical-image foundation models.} A benchmark of encoders pretrained on medical images against natural-image encoders, with identical probes, site-leakage analysis, leave-one-cohort-out and data-efficiency curves, exists as code (\file{fm_bench.py}). \tagsyn
+  \item \textbf{Glass-box and foundation tabular learners.} The calibrated ensemble of logistic regression, explainable boosting machine, monotone gradient boosting and TabPFN, with its conformal analysis, is implemented. \tagsyn\ Its real-data run, with the outputs of steps 11--16 attached, would give the audited model a proper image component.
+  \item \textbf{Localisation.} A tumour localiser (MAMA-MIA nnU-Net, or a segmenter trained on the I-SPY masks) with the downstream-\auc\ drop from ground-truth to predicted crops as the primary metric. \tagplan
+\end{itemize}
+
+\section{Explainability}
+The occlusion analysis and the class-activation map of a linear head on mean-pooled tokens (exact for a frozen encoder followed by affine steps) are implemented and tested on synthetic data \tagsyn; their real-data outputs were not produced. Running them on the step-13/14/15 encoders would show whether an image score depends on the tumour or on the surroundings and on which phase. Radiologist review of saliency maps and of the habitat maps would add the missing human assessment. \tagplan
+
+\section{Validation on independent datasets}
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{A single final evaluation on the held-out test partition} of 176 patients, for one frozen model chosen on out-of-fold evidence, with the paired difference to the clinical baseline as the primary result, as originally planned (D-006). \tagplan
+  \item \textbf{External validation on a true external cohort}, for example the MAMA-MIA external hospitals when released for use, and on the clinical partner's own cases (about 100 expected), first as external validation without training on them, then optionally with fine-tuning under cross-validation. \tagplan
+  \item \textbf{Prospective evaluation} against a pre-specified analysis plan with the minimum detectable effect computed in advance. \tagplan
+\end{enumerate}
+
+\section{Clinical translation}
+A path to the clinic requires, in addition to the above: ethics (IRB) approval and de-identification at the partner; a DICOM-to-model pipeline that runs locally so that no data leave the hospital; quality control of inputs (missing age and receptor misclassification were the dominant fragility in our audit); local recalibration and monitoring of calibration drift (we saw calibration, not ranking, degrade at an unseen site); a decision policy co-designed with clinicians (we showed one three-zone policy but did not evaluate its clinical utility); and reporting following TRIPOD+AI \citep{collins2024tripodai}. The questions for the partner recorded in our plan remain valid: scanner and protocol, phase timing, interval from MRI to surgery, the \pcr\ definition (ypT0/is versus ypT0 ypN0), receptor thresholds and de-identification constraints. \tagplan

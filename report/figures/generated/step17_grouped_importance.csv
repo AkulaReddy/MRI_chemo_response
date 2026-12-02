@@ -1,0 +1,6 @@
+Unnamed: 0,group,n_inputs,auc_with_all,auc_without_group,auc_drop_when_removed,drop_ci_lo,drop_ci_hi,drop_p,auc_only_this_group
+,ALL inputs,13,0.717,,,,,,
+,"subtype (HR, HER2)",2,,0.606,0.112,0.071,0.148,0.0,0.667
+demographics,"(age, menopause, race)",8,,0.718,-0.001,-0.012,0.01,0.94,0.519
+,tumour size,2,,0.686,0.031,0.017,0.045,0.0,0.609
+,image scores,1,,0.717,-0.0,-0.003,0.003,0.98,0.514

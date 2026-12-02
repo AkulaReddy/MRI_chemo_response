@@ -1,0 +1,79 @@
+\section{Methodology and implementation}
+\label{sec:meth}
+\subsection{Pipeline}
+The work is organised as numbered steps (0--18); each is a Kaggle notebook that imports a shared Python package, and we refer to them as ``step $N$''. \cref{fig:pipeline} shows the data flow. Raw archives are converted into patient-level caches. Three families of image models (hand-crafted features, 2D deep encoders, 3D self-supervised encoders) are each evaluated alone and also turned into an out-of-fold \emph{score}; the scores enter a small second-level model together with the clinical variables (stacking). Every stage uses the same cross-validated protocol and paired tests.
+
+\begin{figure}[t]
+\centering
+\input{chapters/fig_pipeline_body}
+\caption{End-to-end pipeline. Each image-model family is evaluated alone (image-only \auc) and as a source of an out-of-fold score for the second-level model.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Preprocessing}
+\paragraph{Input channels.} The pre-contrast, early and late phases are windowed jointly (0.5th to 99.5th percentile), converted to 8 bits and stacked as the R, G and B channels, so that pretrained 2D encoders can be used and the relative brightness of the phases, which encodes enhancement, is preserved. Because this window saturated the enhancing tumour (\cref{sec:res:input}), nine volume-level normalisations (and four per-slice variants) were implemented; most express intensity as a ratio to the patient's mean pre-contrast intensity $r$. For the 3D models and hand-crafted features we compute kinetic maps voxel by voxel from the pre-, early and late signals $S_0,S_e,S_l$:
+\begin{equation}
+  \mathrm{PE}=\frac{S_e-S_0}{\max(S_0,\,0.2r)},\qquad
+  W=\frac{S_l-S_e}{S_e},\qquad
+  \mathrm{SER}=\frac{S_e-S_0}{S_l-S_0}.
+  \label{eq:kinetic}
+\end{equation}
+Percent enhancement (PE), wash-out ($W$) and the signal enhancement ratio (SER) are ratios, so they cancel the scanner gain. Crops are either tumour-scale (1.6 times the tumour-box side) or a fixed 100~mm field of view, and one cache version was resampled to 0.7~mm in-plane.
+
+\paragraph{Tumour region.} No segmentation network was trained. The region of interest is the set of voxels inside the tumour box with PE $\geq0.7$ (the I-SPY functional-tumour-volume threshold), cleaned by keeping the largest connected component and any component of at least 25\% of its size, and filling holes. One rule for all cohorts is essential, because a cohort-specific region (mask for I-SPY, box for Duke) would reveal the cohort to the model. Against the shipped I-SPY masks the cleaned region has a mean Dice coefficient of 0.486 (0.492 for the raw threshold; 1\,020 patients), i.e.\ moderate agreement with a semi-automatic reference.
+
+\begin{keybox}[Cache versions]
+All saved real-data runs of steps 3--18 used the first cache version (\texttt{uint8}, native pixel size, joint 0.5/99.5 percentile clipping). Unclipped raw-intensity caches and a native-slice cache were implemented, but no saved run used them. Percent enhancement from the clipped cache is distorted for the strongest enhancers, and nothing recovers the lost intensities; this is one of the main limitations of the work (\cref{sec:disc}).
+\end{keybox}
+
+\subsection{Models}
+\paragraph{Clinical baselines.} The subtype lookup and a logistic regression (L2) on HR, HER2, race, menopausal status, age and the logarithm of the tumour-box volume. Categorical variables get a ``missing'' category and continuous ones the training median plus an indicator, all fitted on training data only. Treatment arm and MammaPrint, which influence \pcr\ in I-SPY2, are not in the public metadata and were not used.
+
+\paragraph{Hand-crafted features and ComBat.} Sixteen kinetic features (step 3); 2D, 3D and temporal radiomics (step 9); and ``radiomics 2.0'' with N4 bias correction plus Ny\'ul standardisation, peritumoral rings (0--12~mm) and enhancement habitats (step 11), scored by L2 logistic regression. ComBat \citep{orlhac2022combat} was fitted inside each training fold, with the 14 acquisition protocols as batches and no outcome-related covariates (HR/HER2 only in models that are allowed to see them).
+
+\paragraph{2D deep models.} A patient is a bag of 8--16 tumour slices; a shared encoder scores each slice and the patient logit is the mean. Encoders are ViT-B/16 initialised from masked-autoencoder weights \citep{he2022mae}, DINOv2 \citep{oquab2024dinov2} and ResNet-18, either frozen (a probe of 74 settings in step 4) or with the top blocks fine-tuned. End-to-end fusion (F2) feeds the slice tokens and one token per clinical variable to a two-layer transformer. A Medical Slice Transformer \citep{mullerfranzes2025mst} aggregates frozen DINOv2 slice embeddings (step 12).
+
+\paragraph{3D self-supervised models.} A 3D ResNet (about 5\,M parameters; input $16\times96\times96$ tumour patch) is pretrained without labels with SimCLR \citep{chen2020simclr} on 1\,798 train and validation volumes, including Duke patients without a label, and evaluated by a linear probe against the \emph{same network with random weights} (step 13). A variant uses four kinetic-map channels with FiLM conditioning on the clinical vector (step 15). The residual model (step 14, \cref{fig:arch3d}) keeps a cross-fitted clinical logistic regression $o(\mathbf{c})$ fixed as an offset and lets the image network $f_\theta$, with a zero-initialised head, learn only what the clinical model misses; a gradient-reversal head discourages encoding the acquisition protocol:
+\begin{equation}
+  \mathrm{logit}\,\Pr(y=1)=o(\mathbf{c})+f_\theta(\mathbf{I}).
+  \label{eq:resid}
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\input{chapters/fig_arch3d_body}
+\caption{(a)~Self-supervised pretraining on unlabelled tumour volumes. (b)~Residual model: the clinical offset is fixed and the image network learns only the remaining part of the log-odds, with a protocol-adversarial head.}
+\label{fig:arch3d}
+\end{figure}
+
+\paragraph{Stacking.} Every image model contributes its \emph{out-of-fold} probability for each training patient, so that a patient's own label never reaches their score. A level-2 L2 logistic regression combines the clinical variables, the log tumour volume of our cleaned region and the logits of the image scores,
+\begin{equation}
+  \mathrm{logit}\,\hat p_i=\beta_0+\boldsymbol{\beta}_c^{\top}\mathbf{c}_i+\beta_v\log V_i+\sum_m\beta_m\,\mathrm{logit}\,s_{im},
+  \label{eq:stack}
+\end{equation}
+with inputs added one at a time so that each paired comparison answers one question.
+
+\subsection{Evaluation protocol}
+\label{sec:meth:eval}
+(i)~The test partition is never read. (ii)~Models are ranked by \emph{repeated nested cross-validation} on the 1\,098 training patients (five repeats of stratified five-fold CV; regularisation chosen by an inner three-fold CV; fewer repeats for the expensive deep models); the OOF \auc\ over all patients is the primary metric. The 177 validation patients only confirm: their 95\% interval is about $\pm0.08$, too wide to rank models. (iii)~All data-dependent preprocessing (imputation, scaling, PCA, ComBat, calibration) is fitted inside the training part of each fold, and the lookup is recomputed on the same folds so that comparisons are always paired. Paired \auc\ differences use a bootstrap (2\,000 resamples) and, on validation, the DeLong test \citep{delong1988auc}; $p$ values are uncorrected unless stated. The minimum detectable difference is about 0.045 OOF and 0.12 on validation. Secondary metrics are \auprc, Brier score, expected calibration error (ECE), sensitivity and specificity at thresholds fixed on OOF predictions, net benefit, and \auc\ within subtype, cohort, age, menopausal status and race.
+
+\subsection{Implementation}
+Code is Python (PyTorch, scikit-learn, Hugging Face Transformers) in one package with a notebook per step; training ran on Kaggle GPUs, with data downloaded inside Kaggle (md5-checked) because the local download ran at about 13~KB/s. The repository contains 89 automated test functions in 21 modules (shapes, leakage and split guards, metric checks on synthetic data). \cref{tab:status} states which components were run on real data.
+
+\begin{table}[t]
+\centering
+\caption{Status of components. RUN: executed on real data with saved outputs. SYN: implemented and tested on synthetic data only. PLAN: planned, not implemented.}
+\label{tab:status}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{1.9cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Status}\\
+\midrule
+Clinical baselines, radiomics and ComBat, frozen probe, ViT fine-tuning and fusion, leave-one-cohort-out (steps 3--10) & RUN\\
+Radiomics 2.0, slice transformer, SimCLR 3D and stacking, residual 3D CNN, kinetic-map encoder, dataset-paper reproduction (steps 11--16) & RUN\\
+Fairness, robustness, uncertainty, decision policy (steps 17--18); run without earlier-step predictions, image analyses skipped & RUN (reduced)\\
+Glass-box ensemble with conformal analysis; foundation-model benchmark; Grad-CAM/occlusion of the image encoders; raw-intensity caches & SYN\\
+Tumour localiser (nnU-Net), Nishizawa 3D baseline, treatment-arm baseline, shipped-weights check, test-set evaluation, paired pre/post-treatment modelling & PLAN\\
+\bottomrule
+\end{tabularx}
+\end{table}

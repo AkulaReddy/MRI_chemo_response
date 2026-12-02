@@ -1,0 +1,156 @@
+% ============================================================================================
+%  Preamble: AI for Healthcare project report (IIIT Hyderabad)
+%  Page border: a double rule drawn on EVERY page (title page included) with eso-pic + TikZ.
+%  The text block is 158 mm wide and starts 26 mm from the page edge; the border sits 9-11 mm from the
+%  edge, so every line of text, header, footer, float and page number is inside the border.
+% ============================================================================================
+\documentclass[11pt,a4paper,oneside,openany]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newpxtext}
+\renewcommand{\sfdefault}{qhv}         % TeX Gyre Heros: sans serif for headings, captions, headers
+\renewcommand{\ttdefault}{lmtt}        % Latin Modern typewriter for identifiers
+\usepackage{microtype}
+\usepackage[a4paper,left=26mm,right=26mm,top=32mm,bottom=31mm,headheight=22pt,headsep=6mm,footskip=11mm]{geometry}
+
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs,longtable,multirow,makecell,array,tabularx,colortbl}
+\usepackage{setspace,enumitem,siunitx,adjustbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds,decorations.pathreplacing}
+\usepackage{eso-pic}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[font={small,sf},labelfont={bf,color=navy},labelsep=period,format=hang,margin=0pt,skip=6pt]{caption}
+\usepackage{subcaption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy,bookmarksnumbered=true,pdfborder={0 0 0}]{hyperref}
+\usepackage{xurl}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% ------------------------------------------------------------------------------ palette (restrained)
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{steel}{HTML}{4A6FA5}
+\definecolor{mist}{HTML}{EEF2F7}
+\definecolor{ink}{HTML}{222222}
+\definecolor{slate}{HTML}{5F6B7A}
+\definecolor{rust}{HTML}{A4492A}
+\definecolor{okgreen}{HTML}{2E6F40}
+\definecolor{okamber}{HTML}{9A6A00}
+
+% ------------------------------------------------------------------------------ page border on every page
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \begin{tikzpicture}[overlay]
+      \draw[line width=1.3pt,color=navy] (9mm,9mm) rectangle (\paperwidth-9mm,\paperheight-9mm);
+      \draw[line width=0.35pt,color=navy!70] (11.2mm,11.2mm) rectangle (\paperwidth-11.2mm,\paperheight-11.2mm);
+    \end{tikzpicture}}}
+
+% ------------------------------------------------------------------------------ headers and footers
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navy!60}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\sffamily\color{slate} AI for Healthcare}
+\fancyhead[R]{\footnotesize\sffamily\color{slate}\nouppercase{\leftmark}}
+\fancyfoot[C]{\footnotesize\sffamily\color{slate}\thepage}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\footnotesize\sffamily\color{slate}\thepage}}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter\ \ #1}{}}
+
+% ------------------------------------------------------------------------------ headings
+\titleformat{\chapter}[display]
+  {\sffamily\bfseries\color{navy}}
+  {\flushright\footnotesize\color{slate}\MakeUppercase{\chaptertitlename}\ \thechapter}
+  {4pt}
+  {\raggedright\Huge}
+  [\vspace{3pt}{\color{navy}\titlerule[1.1pt]}]
+\titleformat{name=\chapter,numberless}[display]
+  {\sffamily\bfseries\color{navy}}{}{0pt}{\raggedright\Huge}[\vspace{3pt}{\color{navy}\titlerule[1.1pt]}]
+\titlespacing*{\chapter}{0pt}{-14pt}{20pt}
+\titleformat{\section}{\Large\sffamily\bfseries\color{navy}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\sffamily\bfseries\color{navy!90}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\sffamily\bfseries\color{ink}}{\thesubsubsection}{0.5em}{}
+\titleformat{\paragraph}[runin]{\normalsize\sffamily\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{16pt plus 3pt minus 2pt}{7pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{12pt plus 2pt minus 1pt}{5pt plus 1pt}
+\titlespacing*{\subsubsection}{0pt}{9pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{6pt plus 1pt}{0.6em}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\numberwithin{equation}{chapter}
+
+% ------------------------------------------------------------------------------ typography and floats
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.2em plus 0.1em}
+\linespread{1.07}
+\setlength{\emergencystretch}{3em}
+\hbadness=2000
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt,leftmargin=1.6em}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.78}
+\renewcommand{\arraystretch}{1.13}
+\captionsetup[table]{position=above,skip=5pt}
+\captionsetup[figure]{position=below}
+\graphicspath{{../figures/generated/}{../figures/project/}}
+\setlength{\tabcolsep}{4.2pt}
+\setlength{\LTpre}{6pt}\setlength{\LTpost}{6pt}
+
+% ------------------------------------------------------------------------------ macros
+\newcommand{\pcr}{pCR}
+\newcommand{\auc}{AUC}
+\newcommand{\auprc}{AUPRC}
+\newcommand{\oof}{OOF}
+\newcommand{\hr}{HR}
+\newcommand{\herr}{HER2}
+\newcommand{\tn}{TN}
+\newcommand{\ispyone}{I-SPY1}
+\newcommand{\ispytwo}{I-SPY2}
+\newcommand{\ci}[2]{[#1,\,#2]}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\file}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\todo}[1]{\textcolor{rust}{[#1]}}
+% evidence tags: what status does a statement have?
+\newcommand{\tagrun}{\textcolor{okgreen}{\textsf{\scriptsize[RUN]}}}
+\newcommand{\tagsyn}{\textcolor{okamber}{\textsf{\scriptsize[SYNTHETIC ONLY]}}}
+\newcommand{\tagplan}{\textcolor{rust}{\textsf{\scriptsize[PROPOSED]}}}
+\newcommand{\tagdisc}{\textcolor{slate}{\textsf{\scriptsize[DISCUSSED]}}}
+
+% a shaded "key finding" / "note" box that never exceeds the text width
+\newsavebox{\keyboxbox}
+\newenvironment{keybox}[1][Key point]{%
+  \par\addvspace{6pt}\noindent
+  \begin{lrbox}{\keyboxbox}\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}%
+  \small\color{ink}\textsf{\textbf{\color{navy}#1.}}\ \ignorespaces}%
+  {\end{minipage}\end{lrbox}\noindent\colorbox{mist}{\usebox{\keyboxbox}}\par\addvspace{6pt}}
+
+\tikzset{
+  box/.style={draw=navy,fill=mist,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm,text width=2.5cm},
+  boxw/.style={draw=navy,fill=white,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm},
+  hl/.style={draw=rust,fill=rust!8,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm},
+  note/.style={font=\sffamily\scriptsize,color=slate,align=center},
+  arr/.style={-{Stealth[length=2mm,width=1.6mm]},thick,color=navy!75},
+  darr/.style={-{Stealth[length=2mm,width=1.6mm]},thick,dashed,color=slate},
+}
+
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,rulecolor=\color{navy!40},
+  backgroundcolor=\color{mist!50},columns=fullflexible,keepspaces=true,xleftmargin=3pt,xrightmargin=3pt,
+  showstringspaces=false}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\floatname{algorithm}{Algorithm}
+\captionsetup[algorithm]{position=above}
+
+\hypersetup{pdftitle={AI for Healthcare: predicting response to neoadjuvant chemotherapy from pre-treatment breast DCE-MRI},
+  pdfauthor={Chinta Phani Rama Vaibhav; Saineni Rohit Rao},pdfsubject={Project report, IIIT Hyderabad}}

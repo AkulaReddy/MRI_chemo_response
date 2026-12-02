@@ -1,0 +1,110 @@
+\chapter{Evidence Ledger}
+\label{app:ledger}
+
+This appendix lists, for each major claim or component of the report, the files that support it and its status. ``Run'' means that outputs of a real run exist in the repository (\file{final results/}, \file{results/} or the executed notebooks in \file{kaggle/vaib/}); ``synthetic'' means automated tests on synthetic data only; ``none'' means that no output exists.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.44\linewidth}>{\raggedright\arraybackslash}p{0.17\linewidth}@{}}
+\caption{Evidence ledger.}\label{tab:ledger}\\
+\toprule
+\textbf{Component / claim} & \textbf{Source of the numbers in this report} & \textbf{Status}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Component / claim} & \textbf{Source} & \textbf{Status}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Dataset statistics (Chapter 3) & \file{data/metadata/*.csv}, \file{data/splits/split_v1.csv}; recomputed by \file{make_figures.py}; EDA notebook output & run\\
+Clinical baselines B0/B1, subtype lookup & \file{results/A/b0*, b1*}; \file{docs/04_results/results_log.md} & run\\
+First B3/F1/F2 runs (v1 cache) & \file{results/B/b3_vit_s0_1009*}, \file{results/C/f1*}, \file{results/A/f2*} & run\\
+Input diagnostics, step 3 & executed notebook \file{step3_input_diagnostics.ipynb} & run\\
+Cache v2 sweeps & \file{results/A/sweep*}, \file{docs/04_results/results_log.md} & run (team)\\
+Radiomics + ComBat (A) & \file{results/A/radiomics_1028*}, results log section 8 & run\\
+Frozen probe, step 4 & \file{results/vaib/step04_frozen_probe/} & run\\
+Steps 5, 7, 8 & \file{final results/step5,7,8/} & run\\
+Steps 9, 10 & \file{final results/step9,10/.../RESULTS*.md} & run\\
+Steps 11--13 & \file{final results/step11,12,13/.../RESULTS*.md}, predictions & run\\
+Step 14 & \file{final results/step14/} & run\\
+Step 15, kinetic-map encoder & execution 2: \file{final results/step15/}; execution 1: output embedded in the step-15 notebook & run (two executions)\\
+Step 16, paper reproduction & \file{final results/step16/} & run\\
+Steps 17, 18 & outputs embedded in the executed notebooks (\file{report/data_extracts/}) & run, reduced scope\\
+Glass-box ensemble (EBM, monotone GBM, TabPFN), conformal analysis & \file{src/vitonly/trust.py}, \file{tests/test_steps14_15.py} & synthetic\\
+Occlusion/CAM of image encoders; image perturbations & \file{explain17.py}, \file{robust18.py}, \file{imgprobe.py}; real run printed ``not produced'' & synthetic\\
+Foundation-model benchmark & \file{fm_bench.py}, \file{fm_zoo.py}, \file{tests/test_step16.py} & synthetic\\
+Raw caches, cache v3, 3D ResNet-18, 2.5D, slice attention & \file{build_cache_v2.py}, \file{build_cache.py}, \file{model.py}; notebooks 14--15 & synthetic\\
+Step 6 (baseline reproduction on cache v2) & notebook without outputs & none\\
+Localisation (nnU-Net), B2, B5, shipped-weights check & planned in \file{docs/01_planning/} & none\\
+Test-set evaluation & -- & none (by design)\\
+\end{longtable}}
+
+\chapter{Verification and Documentation Discrepancies}
+\label{app:verify}
+
+\section{Recomputation of reported numbers}
+For the main models (clinical baselines, stacking, SimCLR, kinetic-map encoder, step 14 and step 16) we recomputed the AUC from the saved patient-level predictions with an independent implementation (scikit-learn) and compared it with the value logged by the original run (Table~\ref{tab:app-verify}); all agree to the displayed precision. Confidence intervals in the figures and in Table~\ref{tab:app-zoo} are our own 1\,000-resample bootstrap and therefore differ slightly from the intervals logged by the original runs. A second independent check of the headline paired difference (stack minus clinical-plus-volume, out of fold) gave $+0.0161$ with a bootstrap interval of $+0.0033$ to $+0.0293$ ($p=0.021$), versus the logged $+0.016$ ($0.003$ to $0.029$, $p=0.028$); the paired validation difference of the first kinetic-map comparison, recomputed from the second execution's predictions, was $+0.0463$ ($p=0.160$), as logged.
+
+\section{Discrepancies found between documents and outputs}
+Table~\ref{tab:disc} lists the contradictions we found while preparing this report and the resolution we adopted (the strongest evidence is a saved run output).
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}@{}}
+\caption{Discrepancies between project documents and experimental outputs.}\label{tab:disc}\\
+\toprule
+\textbf{Statement in a document} & \textbf{What the outputs show} & \textbf{Resolution}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Statement} & \textbf{Outputs} & \textbf{Resolution}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+README: ``final calibrated model: step 15 notebook output''; step 15 = ``final model and trust report'' & Saved step-15 outputs are the kinetic-map encoder; the ensemble design was not run on real data & Reported as such (Table~\ref{tab:status})\\
+README: ``clinical + 3D MRI, validation 0.71, $p=0.047$'' & First execution 0.713 ($p=0.047$); second execution 0.698 ($p=0.16$) & Both reported (Table~\ref{tab:step15})\\
+Notes: ``real-data results of steps 17--18 not yet produced'' & Executed notebooks contain real-data output of 1 December, in reduced scope & Reported with the caveat\\
+Step-16 notebook titled ``foundation-model benchmark'' & Its content is the reproduction of the dataset paper's pipeline; the benchmark code was not run & Reported as the reproduction\\
+\file{steps_4_to_10_results.md}: tables with empty ``fill in'' cells & Numbers exist in \file{final results/} & Numbers taken from the outputs\\
+Plan: localisation, B2, B5, shipped-weights check, test evaluation & No code or outputs & Listed as not implemented\\
+README: ``train 1\,099'' patients & 1\,098 used (one build failure) & 1\,098 stated\\
+README: ``5 $\times$ repeated 5-fold CV'' for all steps & Repeats: 5 (steps 11, 13), 3 (12), 2 (14, 15 fine-tuning), 5-fold once (16 ViT) & Stated per step\\
+Raw-intensity caches described as the default for later steps & All saved runs of steps 3--18 used v1 \texttt{uint8} caches & Stated as a limitation\\
+Planning documents: Duke test set 43 patients & 42 (the plan's 177 vs.\ 176 mismatch explained) & Corrected to 42\\
+\end{longtable}}
+
+\chapter{Reproducibility and Project Files}
+\label{app:repro}
+
+\section{Contents of the report folder}
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+report/
+  main.tex                   top-level document (compile with pdflatex + bibtex, or latexmk -pdf)
+  preamble.tex               packages, page border, styles
+  references.bib             bibliography (see the header of the file for verification status)
+  chapters/*.tex             title page, abstract, chapters 1-10, appendices
+  chapters/generated_tables.tex   long tables generated from saved outputs
+  figures/generated/*.pdf    vector figures regenerated from saved predictions
+  figures/project/*          figures taken from project outputs (resized)
+  data_extracts/*.txt        printed outputs of the executed EDA / step 17 / step 18 notebooks
+  scripts/make_figures.py    regenerates figures and verification_log.txt
+  scripts/make_tables.py     regenerates the appendix tables
+  main.pdf                   compiled report
+\end{lstlisting}
+
+\section{How to rebuild}
+From the repository root run the two scripts below, then build in \file{report/}:
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+python report/scripts/make_figures.py
+python report/scripts/make_tables.py
+cd report && latexmk -pdf main.tex
+\end{lstlisting}
+The figure script reads only files already in the repository (\file{data/}, \file{final results/}, \file{results/}, \file{report/data_extracts/}); it does not read the test partition or any image data.
+
+\section{Data and code}
+The dataset is BreastDCEDL (Zenodo record 18114231, licence CC BY-NC 4.0). The code, configurations, notebooks and tests are in the project repository; the steps are described in the repository README and in \file{docs/}. Model checkpoints are not stored in the repository (about 330 MB per run) and are to be shared separately.
+
+\chapter{Supplementary Result Tables}
+\label{app:tables}
+The tables below are generated from the saved outputs by \file{report/scripts/make_tables.py}: the main models recomputed from predictions (Table~\ref{tab:app-zoo}), the top configurations of steps 9 and 11 (Tables~\ref{tab:app-step9} and~\ref{tab:app-step11}), the group metrics of step 17 (Table~\ref{tab:app-groups}), the robustness table of step 18 (Table~\ref{tab:app-robust}) and the verification table (Table~\ref{tab:app-verify}).
+\input{chapters/generated_tables}

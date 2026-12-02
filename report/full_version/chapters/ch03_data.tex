@@ -1,0 +1,228 @@
+\chapter{Dataset Exploration and Understanding}
+\label{ch:data}
+
+Most of the early effort of the project went into understanding the data, and several of the project's most consequential findings are about the data rather than about models. This chapter documents the datasets we considered, the one we used (BreastDCEDL), its contents and limitations, and the quality problems we found. All counts in this chapter were recomputed from the metadata table and the frozen split in the repository (\file{data/metadata/BreastDCEDL_metadata_min_crop.csv}, \file{data/splits/split_v1.csv}) by the script \file{report/scripts/make_figures.py}, and agree with the output of our exploratory notebook.
+
+\section{Datasets considered and why one was chosen}
+\label{sec:data:considered}
+Table~\ref{tab:datasets} lists every data source we examined. The deciding factors were (i)~availability without access restrictions, so that the work could be reproduced by the course instructors; (ii)~a single, consistent preprocessing for all patients; (iii)~the presence of a \pcr\ label and clinical variables; and (iv)~download feasibility. The download from Zenodo was throttled to about 13~KB/s on our local network, so all archives were downloaded inside Kaggle notebooks, with md5 checks (decision D-020).
+
+\begin{table}[t]
+\centering
+\caption{Data sources examined, their intended role and their status.}
+\label{tab:datasets}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.2\linewidth}@{}}
+\toprule
+\textbf{Source} & \textbf{Content and role} & \textbf{Status}\\
+\midrule
+BreastDCEDL, Zenodo record 18114231 \citep{fridman2025zenodo,fridman2025breastdcedl} & Three cohorts (I-SPY1, I-SPY2, Duke), pre-treatment DCE-MRI (three phases), tumour masks/boxes, clinical data and a train/validation/test indicator; 23.85 GB. & \textbf{Used} for all experiments.\\
+BreastDCEDL shipped ViT weights (models archive) & Weights of the dataset authors' ViT. Planned only as a sanity check (D-010). & No result recorded; not used.\\
+BreastDCEDL GitHub code and CSV variants & Reference for preprocessing and the authors' pipeline. Three metadata CSVs exist and disagree (Section~\ref{sec:data:split}). & Read for reference; Zenodo CSV chosen as canonical.\\
+MAMA-MIA, Synapse \citep{garrucho2025mamamia} & 1\,506 cases with expert segmentations and pretrained nnU-Net weights; planned for tumour localisation and as the origin of an external benchmark. Needs a free login. & Considered; localisation module \textbf{not implemented}.\\
+TCIA I-SPY1 \citep{newitt2016ispy1}, I-SPY2 \citep{barker2009ispy2} and ACRIN-6698 DICOM \citep{clark2013tcia} & Raw series including post-treatment visits; the only public source of paired pre/post scans. Feasibility counted: about 870 labelled I-SPY2 pairs and 148--171 I-SPY1 pairs. & Feasibility only (Stage~2); \textbf{not downloaded}.\\
+Duke-Breast-Cancer-MRI at TCIA \citep{saha2021duke} & Origin of the Duke cohort (single institution, 922 patients in the original description \citep{saha2018radiogenomics}). & Used through BreastDCEDL.\\
+Nishizawa et al.\ code & Reference for an end-to-end 3D CNN fusion model; the repository is incomplete. & Architecture reference only.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Why BreastDCEDL.} The release provides, in one package with one licence (CC BY-NC 4.0, no login), the images of three public cohorts in a common array layout, \pcr\ labels, harmonised clinical variables and a published split. Its limitation, which shaped much of the later work, is that the images are \emph{tumour-centred crops of the pre-treatment scan only} (Section~\ref{sec:data:format}); consequently the dataset cannot support full-field-of-view tumour localisation or paired pre/post-treatment modelling.
+
+\section{BreastDCEDL: origin and composition}
+BreastDCEDL \citep{fridman2025breastdcedl} collects pre-treatment 3D DCE-MRI of 2\,070 patients from three TCIA collections: I-SPY1 (the ACRIN~6657 imaging study of the I-SPY~1 trial \citep{hylton2012mri,newitt2016ispy1}), I-SPY2 including patients of the ACRIN-6698 sub-study \citep{barker2009ispy2}, and the single-institution Duke breast MRI collection \citep{saha2018radiogenomics,saha2021duke}. The I-SPY cohorts are multi-centre trials of neoadjuvant therapy (as recorded in our notes, about 10 sites for I-SPY1 and more than 22 sites for I-SPY2), whereas Duke is a retrospective single-site collection. Table~\ref{tab:cohorts} summarises the cohorts.
+
+\begin{table}[t]
+\centering
+\caption{Composition of BreastDCEDL by cohort (all patients, recomputed from the metadata).}
+\label{tab:cohorts}
+\small
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+\textbf{Cohort} & \textbf{Patients} & \textbf{With \pcr\ label} & \textbf{\pcr+} & \textbf{\pcr\ rate} & \textbf{Tumour annotation}\\
+\midrule
+I-SPY1 & 172 & 172 & 49 & 28.5\% & 3D mask (semi-automatic)\\
+I-SPY2 (incl.\ ACRIN-6698) & 982 & 982 & 316 & 32.2\% & 3D mask (semi-automatic)\\
+Duke & 916 & 298 & 63 & 21.1\% & bounding box only\\
+\midrule
+\textbf{Total} & \textbf{2\,070} & \textbf{1\,452} & \textbf{428} & \textbf{29.5\%} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pre- and post-treatment imaging.} All images in BreastDCEDL are \emph{pre-treatment}. The three phases per patient are three time points of one baseline DCE series (pre-contrast, early post-contrast, late post-contrast), not scans before and after chemotherapy. The authors list the conversion of mid-treatment I-SPY time points as planned for a future release. This is the reason Stage~2 could not be addressed with this dataset.
+
+\section{Image format, phases and what was actually shipped}
+\label{sec:data:format}
+Each patient has one NIfTI volume per DCE acquisition and a mask volume. Arrays are stored as \texttt{float64} with axis~0 the slice axis and in-plane size $256\times256$; intensities are raw scanner values and were never normalised. The ``min\_crop'' archives contain a $256\times256$ in-plane window centred on the tumour at the \emph{original} resolution (Section~\ref{sec:data:quality}). The header voxel spacing in the files reads 1~mm for every patient and is wrong; the true in-plane pixel size (0.31--1.41~mm) and slice thickness (0.8--4~mm) are available only in the metadata table. Which acquisitions play the roles of pre, early and late is given per patient by three metadata columns. Table~\ref{tab:phases} shows how the choices differ by cohort; for Duke the early phase is index~1 for all 916 patients and the late phase the last or penultimate acquisition, whereas I-SPY patients have 4--11 acquisitions.
+
+\begin{table}[t]
+\centering
+\caption{DCE acquisition indices used for the three channels, by cohort (number of patients per value; labelled and unlabelled patients, recomputed from the metadata). Pre-contrast is acquisition 0 in all cohorts.}
+\label{tab:phases}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Cohort} & \textbf{Early post-contrast index} & \textbf{Late post-contrast index}\\
+\midrule
+I-SPY1 & 1 (140), 2 (32) & 2 (141), 3 (17), 5 (14)\\
+I-SPY2 & 2 (980), 1 (1), 3 (1) & 5 (494), 6 (476), 4 (10), 3 (1), 7 (1)\\
+Duke & 1 (916) & 3 (480), 4 (433), 2 (3)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Representative images.} Figure~\ref{fig:phases} shows the three phases of an I-SPY2 patient, the tumour box and the RGB composite that the first pipeline fed to the 2D models; Figure~\ref{fig:phases-enh} shows an I-SPY1 patient with the tumour mask and the early-minus-pre enhancement map. The tumour is dark-to-grey before contrast and bright afterwards, which makes the enhancement map a natural, scanner-gain-insensitive representation of the signal.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_phases_ispy2.jpg}
+\caption{One I-SPY2 patient (pCR\,=\,1, HER2+) from our exploratory notebook: the pre-contrast (R), early (G) and late (B) phases of the middle tumour slice with the tumour box (yellow) and mask contour (cyan), and the RGB composite used as model input in the first pipeline.}
+\label{fig:phases}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_phases_ispy1_enh.jpg}
+\caption{One I-SPY1 patient (pCR\,=\,0, HR+/HER2$-$): the three phases, the RGB composite and the early-minus-pre enhancement map (right). Axes are in millimetres; a $256\times256$ array covers $200\times200$~mm here.}
+\label{fig:phases-enh}
+\end{figure}
+
+\section{Tumour annotations}
+For I-SPY1 and I-SPY2 the dataset provides binary 3D masks (1\,154 patients). According to the documentation we verified, these were decoded from the trials' analysis-mask bit flags (a manual volume of interest combined with an enhancement threshold), so they are \emph{semi-automatic, FTV-style masks} and not hand-drawn outlines. Duke has only bounding boxes (916 patients) covering the largest tumour. In every cohort only the primary tumour is annotated, even if the disease is multifocal. Two consequences follow: the notion of a ground-truth segmentation to evaluate against is weak, and the tumour region has to be defined by a rule that applies identically to all cohorts, because a cohort-specific rule (masks for I-SPY, boxes for Duke) would reveal the cohort to the model (Section~\ref{sec:meth:roi}).
+
+\section{Clinical variables, labels and their definitions}
+The metadata provide pCR, HR and HER2 status, age, menopausal status, race, a tumour volume and the combined receptor subtype. The definitions of receptor positivity differ by cohort (Table~\ref{tab:thresholds}), and the tumour volume is computed from the mask voxels for I-SPY but is a five-level size class for Duke, so we derived a comparable \emph{box volume} from the tumour box and the voxel size (Section~\ref{sec:meth:clinical}). We did not verify that the exact \pcr\ definition (ypT0/is versus ypT0 ypN0) is identical across cohorts; this is an open item of our planning documents and a possible source of label heterogeneity.
+
+\begin{table}[t]
+\centering
+\caption{Cohort-specific definitions of receptor positivity and missingness of clinical variables in the labelled patients.}
+\label{tab:thresholds}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{I-SPY2} & \textbf{I-SPY1} & \textbf{Duke}\\
+\midrule
+HR positive if & $\geq 1\%$ staining & $\geq 10\%$ staining & Allred $>3$\\
+HER2 positive if & FISH $\geq 2.0$ & FISH $\geq 2.0$ & FISH $>2.2$\\
+\midrule
+Missing: HR / HER2 & 0 / 0 & 2 / 5 & 0 / 0\\
+Missing: menopausal status & 38 & 172 (all) & 0\\
+Missing: age / race & 3 / 3 & 0 / 0 & 0 / 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Missing values of categorical variables receive an explicit ``missing'' category and missing continuous values the training median plus a missing indicator (fitted on training data only). Because menopausal status is missing for \emph{every} I-SPY1 patient, ``menopause missing'' is a perfect indicator of the I-SPY1 cohort, a shortcut that the audit of Chapter~\ref{ch:results} brings up again.
+
+\section{Partitions and class balance}
+\label{sec:data:split}
+The metadata contain a column that assigns each patient to training (0), test (1) or validation (2) partitions. Three different metadata files circulate (the Zenodo CSV and two GitHub CSVs) and they disagree on the Duke labels of 19 patients, on the split membership of several patients and on the patient count; the dataset paper's own published test predictions also match none of them. We therefore adopted the Zenodo file (md5 \texttt{d58b84d0\ldots}) as canonical, froze its partition as \file{split_v1.csv} (md5 \texttt{856c3f59\ldots}) and made the code refuse to read the test partition (decisions D-003, D-006). Table~\ref{tab:split} gives the resulting counts.
+
+\begin{table}[t]
+\centering
+\caption{Frozen partition: labelled patients per cohort with the number of \pcr-positive patients in parentheses. In addition, 618 Duke patients have no label (433 train, 91 validation, 94 test); they are used only for self-supervised pretraining and only if they are in the train or validation partition.}
+\label{tab:split}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Partition} & \textbf{I-SPY1} & \textbf{I-SPY2} & \textbf{Duke} & \textbf{Total (\pcr\ rate)}\\
+\midrule
+Train & 104 (26) & 784 (252) & 211 (44) & 1\,099 (322; 29.3\%)\\
+Validation & 33 (11) & 99 (32) & 45 (10) & 177 (53; 29.9\%)\\
+Test (never read) & 35 (12) & 99 (32) & 42 (9) & 176 (53; 30.1\%)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_data_cohorts.pdf}
+\caption{Cohorts and partitions. (a)~Labelled patients per cohort and partition. (b)~\pcr\ rate by cohort and partition. (c)~All patients per cohort: 618 Duke patients have no \pcr\ label. The I-SPY2 cohort dominates the labelled data (68\%), and \pcr\ rates differ by cohort (21--32\%).}
+\label{fig:data-cohorts}
+\end{figure}
+
+One training patient (Breast\_MRI\_577, Duke) could not be converted by the cache builder (the original matrix size of 448 pixels broke the crop rule, Section~\ref{sec:data:quality}); hence all experiments use \textbf{1\,098} training patients (321 \pcr+) and 177 validation patients. The class imbalance is moderate (about 30\% positives); Figure~\ref{fig:data-cohorts} shows that it varies between cohorts. Because of this imbalance the chance level of the precision--recall curve is about 0.30, and accuracy is a misleading metric: always predicting ``no \pcr'' scores 70\% accuracy on the validation patients (Section~\ref{sec:res:step16}).
+
+\section{Subtype composition and its relation to the outcome}
+Figure~\ref{fig:data-subtype} and Table~\ref{tab:subtype} show the strong association between subtype and outcome in the 1\,447 labelled patients with a defined subtype (five patients lack HR or HER2). HR+/HER2$-$ tumours, the most frequent group (587 patients), respond in 14.5\% of cases, whereas HER2+ (377 patients) and triple-negative tumours (483) respond in 43.2\% and 36.9\%. The cohorts differ in their subtype mixture (HR+/HER2$-$ is 41\%, 39\% and 46\% of the labelled patients of I-SPY1, I-SPY2 and Duke) and, within a subtype, in the pCR rate (Duke HER2+ 33\% vs.\ I-SPY2 46\%). The cohort therefore carries some outcome information by itself: a model that only recognised the cohort would score above chance (an \auc\ of 0.55 in cross-validation with a one-hot cohort variable, Chapter~\ref{ch:results}) without learning anything about tumours.
+
+\begin{table}[t]
+\centering
+\caption{Labelled patients and \pcr\ rate by subtype and cohort (all partitions).}
+\label{tab:subtype}
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{I-SPY1}} & \multicolumn{2}{c}{\textbf{I-SPY2}} & \multicolumn{2}{c}{\textbf{Duke}} & \multicolumn{2}{c}{\textbf{All}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+\textbf{Subtype} & $n$ & \pcr & $n$ & \pcr & $n$ & \pcr & $n$ & \pcr\\
+\midrule
+HR+/HER2$-$ & 69 & 10.1\% & 381 & 16.8\% & 137 & 10.2\% & 587 & 14.5\%\\
+HER2+ & 54 & 46.3\% & 242 & 45.9\% & 81 & 33.3\% & 377 & 43.2\%\\
+Triple-negative & 44 & 34.1\% & 359 & 39.3\% & 80 & 27.5\% & 483 & 36.9\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_data_subtype.pdf}
+\caption{Subtype and age. (a)~Subtype composition of the labelled patients of each cohort (percentages). (b)~\pcr\ rate by subtype and cohort; the numbers in the bars are patient counts. (c)~Age distribution by cohort (density).}
+\label{fig:data-subtype}
+\end{figure}
+
+\section{Acquisition heterogeneity}
+The three cohorts differ markedly in acquisition (Figure~\ref{fig:data-acq}). The median in-plane pixel size is 0.78~mm in I-SPY1, 0.68~mm in I-SPY2 and 0.70~mm in Duke, with a range of 0.31--1.41~mm; the median slice thickness is 2.3, 2.0 and 2.0~mm; the original matrix size is 256 pixels for most patients but 512 for 15 I-SPY1 patients and 312--448 for 215 I-SPY2 patients. Combining matrix size, pixel size and slice thickness yields 43 distinct combinations in I-SPY1, 199 in I-SPY2 and 118 in Duke, of which only 2, 10 and 10 contain at least 20 patients, which limits any harmonisation by acquisition protocol (Section~\ref{sec:meth:combat}). Since the crops were saved at native resolution, a 224-pixel window covers between 70 and 315~mm of tissue depending on the patient (median 153--175~mm), so the same tumour can appear 64 or 14 pixels wide; this ``field-of-view problem'' was identified from the exploratory data analysis and corrected in the second version of the cache (Chapter~\ref{ch:decisions}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_data_acq.pdf}
+\caption{Acquisition heterogeneity. (a)~In-plane pixel size, (b)~slice thickness and (c)~matrix size of the original scan (log scale) by cohort, for all 2\,070 patients.}
+\label{fig:data-acq}
+\end{figure}
+
+\section{Tumour size}
+Tumour size is a clinically meaningful variable, and larger tumours respond less often. We computed a box volume from the metadata coordinates (slices spanned $\times$ slice thickness $\times$ box height $\times$ box width, with pixel size), which is available for all cohorts and can in principle be reproduced from an automatic localiser. It is strongly skewed; its logarithm is used. For I-SPY it correlates with the dataset's mask-based volume (Pearson $r=0.83$ on the log scale). Duke boxes are much smaller than those of I-SPY (Figure~\ref{fig:data-size}a), reflecting the different annotation practice and tumour populations. In the training data the \pcr\ rate decreases with size only in the largest quintile (17\% vs.\ 27--36\% in the others, Figure~\ref{fig:data-size}b). One I-SPY2 training patient (ISPY2-553012) has 	exttt{mask\_start} equal to 	exttt{mask\_end} in the metadata, so its box volume is zero and its logarithm undefined; the metadata loader computes the logarithm without a special case, and we did not audit how this single value propagated through the models that use the metadata box volume (B1 and the early fusion models). We record it as a data defect of limited, unquantified effect. Figure~\ref{fig:eda-size} shows the exploratory plots on which the logarithmic transform was based.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_data_size.pdf}
+\caption{(a)~Log tumour-box volume by cohort. (b)~\pcr\ rate by quintile of box volume in the labelled training patients (median volume of each quintile in cm$^3$).}
+\label{fig:data-size}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{eda_size_hist.png}
+\caption{Exploratory-notebook plots of tumour volume: the raw box volume is skewed, its logarithm is roughly symmetric, and for I-SPY the log box volume tracks the dataset's own tumour volume ($r=0.83$).}
+\label{fig:eda-size}
+\end{figure}
+
+\section{Data quality problems and their handling}
+\label{sec:data:quality}
+Table~\ref{tab:quality} summarises the problems we found while building the first image caches. The detailed reasoning and the lessons learned are in Chapter~\ref{ch:decisions}; here we list them because they determine what the models actually saw.
+
+\begin{table}[t]
+\centering
+\caption{Data and input problems found, their evidence, and the measure taken.}
+\label{tab:quality}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+\toprule
+\textbf{Problem} & \textbf{Evidence} & \textbf{Measure}\\
+\midrule
+Metadata tumour boxes are in the pixels of the \emph{original} scan, not of the $256\times256$ archive volume & 14 of 172 I-SPY1 patients failed in the first full build; a box-rescaling hypothesis gave an IoU of only 0.11--0.27 with the mask; 2 Duke patients depend on the rule alone & Box shifted by the centred-window offset; the mask is used where available; mask/box IoU checked\\
+Slice range in the CSV refers to the uncropped depth for some archives & Mask range differs from CSV range in demo patients & CSV range used only when depth equals \texttt{n\_z}, otherwise the mask range\\
+Header voxel spacing is 1~mm for every patient & Header vs.\ CSV disagree & Spacing taken from the metadata only\\
+Native pixel size varies from 0.31 to 1.41~mm & A 224-pixel window covers 70--315~mm & Resampling to 0.7~mm (cache v2)\\
+Bright tumour saturates after joint 99.5th-percentile scaling & 57\% (I-SPY1), 37\% (I-SPY2) and 13\% (Duke) of tumour pixels clipped in the first cache & Raw-intensity cache; normalisations compared (Section~\ref{sec:res:step3})\\
+Original matrix 448 for two Duke patients & Cache build fails for both & One labelled training patient lost (1\,098 used)\\
+Different intensity scales across scanners & Mean pre-contrast foreground 17--543 across seven demo patients & Ratio-based (kinetic) inputs; ComBat on features\\
+Zero-volume box for one I-SPY2 patient & 	exttt{mask\_start} = 	exttt{mask\_end} & Noted; effect not audited\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Challenges of combining the three cohorts}
+Pooling the cohorts is statistically attractive (more patients, more variation) but introduces confounding: cohort is correlated with outcome, with acquisition, with annotation type, with missingness and with the definition of receptors. We observed three symptoms of this confounding. First, simple hand-crafted features alone let a classifier recognise the cohort with a macro one-versus-rest \auc\ of 0.93--0.95, and frozen DINOv2 or MAE embeddings with 0.97--0.99 (Section~\ref{sec:res:combat}), so any image model has an opportunity to learn a ``site shortcut''. Second, a one-hot cohort variable alone yields a cross-validated \auc\ of 0.55 on the training patients and 0.54 on the validation patients, which sets a floor for pooled metrics: a pooled \auc\ above 0.5 is not evidence of tumour information unless it also holds \emph{within} a cohort. We therefore report within-cohort and within-subtype AUCs throughout. Third, the Duke cohort contributes 298 labelled patients but 916 images, and every image-only model we trained was near chance on Duke, which suggests that the signal learned from the I-SPY cohorts did not transfer. Chapter~\ref{ch:results} follows these symptoms through the experiments.

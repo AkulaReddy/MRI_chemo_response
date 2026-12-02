@@ -1,0 +1,11 @@
+\section{Future scope}
+\label{sec:future}
+The items below follow from the limitations; none has a real-data result yet.
+\begin{itemize}
+  \item \textbf{Data.} More patients and, above all, richer clinical variables (grade, Ki-67, nodal status, treatment arm); detecting a $+0.02$ increment would need several thousand patients (about 5\,500 by our power estimate, against about 1\,100 now).
+  \item \textbf{Input pipeline.} Re-run the key experiments (kinetic features, 3D SimCLR, stacking) on the raw, unclipped caches, the cheapest test of whether saturation removed signal; use more than three dynamic phases and the full field of view where available.
+  \item \textbf{Localisation.} Add an automatic tumour localiser and measure the drop in \auc\ from dataset boxes to predicted ones.
+  \item \textbf{Models and trust.} Run the implemented glass-box ensemble and the explainability code with the outputs of steps 11--16 attached, so that the audit covers the image encoders; benchmark medical-image foundation models and test domain-generalisation methods with and without the adversary.
+  \item \textbf{Temporal imaging.} Pair baseline and post-treatment scans (about 1\,020--1\,040 labelled pairs are public), keeping every patient's current partition, to address the clinically motivated question.
+  \item \textbf{Validation and translation.} One evaluation on the unread test partition for a single model frozen on OOF evidence; external validation on the partner's own cases; local recalibration, ethics approval and reporting following TRIPOD+AI.
+\end{itemize}

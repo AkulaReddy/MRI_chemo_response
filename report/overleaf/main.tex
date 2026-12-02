@@ -1,0 +1,576 @@
+% =====================================================================================
+%  AI for Healthcare - project report (IIIT Hyderabad)
+%  ONE FILE: paste into Overleaf as main.tex, upload the images into a folder called "figures",
+%  compile with pdfLaTeX (the default). No .bib file is needed, the references are at the end of this file.
+%  A double-line page border is drawn on every page, the title page included.
+% =====================================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newpxtext}
+\renewcommand{\sfdefault}{qhv}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{microtype}
+\usepackage[a4paper,left=21mm,right=21mm,top=27mm,bottom=26mm,headheight=22pt,headsep=4mm,footskip=9mm]{geometry}
+
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,array,tabularx}
+\usepackage{enumitem,adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{eso-pic}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[font={footnotesize,sf},labelfont={bf,color=navy},labelsep=period,format=hang,margin=0pt,skip=4pt]{caption}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy,pdfborder={0 0 0}]{hyperref}
+\usepackage{xurl}
+\usepackage{needspace}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% ---- colours
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{mist}{HTML}{EEF2F7}
+\definecolor{ink}{HTML}{222222}
+\definecolor{slate}{HTML}{5F6B7A}
+\definecolor{rust}{HTML}{A4492A}
+
+% ---- page border on every page (title page too)
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \begin{tikzpicture}[overlay]
+      \draw[line width=1.3pt,color=navy] (9mm,9mm) rectangle (\paperwidth-9mm,\paperheight-9mm);
+      \draw[line width=0.35pt,color=navy!70] (11.2mm,11.2mm) rectangle (\paperwidth-11.2mm,\paperheight-11.2mm);
+    \end{tikzpicture}}}
+
+% ---- header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navy!60}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\sffamily\color{slate} AI for Healthcare}
+\fancyhead[R]{\footnotesize\sffamily\color{slate}\nouppercase{\rightmark}}
+\fancyfoot[C]{\footnotesize\sffamily\color{slate}\thepage}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\footnotesize\sffamily\color{slate}\thepage}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\ \ #1}}
+
+% ---- headings
+\titleformat{\section}{\large\sffamily\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\sffamily\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+\titleformat{\paragraph}[runin]{\normalsize\sffamily\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{3pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{3pt plus 1pt}{0.5em}
+\setcounter{secnumdepth}{2}
+
+% ---- text and float settings
+\setlength{\parindent}{1.1em}
+\linespread{1.03}
+\setlength{\emergencystretch}{3em}
+\hbadness=2000
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt,leftmargin=1.5em}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 3pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.1}
+\captionsetup[table]{position=above,skip=3pt}
+\captionsetup[figure]{position=below}
+\setlength{\tabcolsep}{4pt}
+\graphicspath{{figures/}{./}}          % images are looked up in figures/ (or next to main.tex)
+
+\newcommand{\pcr}{pCR}
+\newcommand{\auc}{AUC}
+\newcommand{\oof}{OOF}
+
+\tikzset{
+  box/.style={draw=navy,fill=mist,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm,text width=2.5cm},
+  boxw/.style={draw=navy,fill=white,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm},
+  hl/.style={draw=rust,fill=rust!8,rounded corners=2pt,align=center,font=\sffamily\footnotesize,inner sep=4pt,minimum height=7mm},
+  note/.style={font=\sffamily\scriptsize,color=slate,align=center},
+  arr/.style={-{Stealth[length=2mm,width=1.6mm]},thick,color=navy!75},
+  darr/.style={-{Stealth[length=2mm,width=1.6mm]},thick,dashed,color=slate},
+}
+\hypersetup{pdftitle={AI for Healthcare: predicting response to chemotherapy from pre-treatment breast MRI},
+  pdfauthor={Chinta Phani Rama Vaibhav; Saineni Rohit Rao}}
+
+\begin{document}
+
+% =====================================================================================
+%  TITLE PAGE
+% =====================================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{6mm}
+{\sffamily\footnotesize\color{slate}\textls[160]{INTERNATIONAL INSTITUTE OF INFORMATION TECHNOLOGY, HYDERABAD}\par}
+\vspace{3mm}
+{\color{navy}\rule{0.6\linewidth}{0.8pt}\par}
+\vspace{10mm}
+{\sffamily\bfseries\Large\color{navy}Project: AI for Healthcare\par}
+
+\vspace{22mm}
+{\sffamily\bfseries\fontsize{22}{27}\selectfont\color{navy}
+Predicting Pathological Complete Response to Neoadjuvant Chemotherapy from Pre-treatment Breast DCE-MRI\par}
+\vspace{7mm}
+{\sffamily\large\color{slate}
+Radiomics, deep image encoders and self-supervised 3D learning,\\ compared against the clinical baseline\par}
+
+\vspace{20mm}
+{\color{navy!60}\rule{0.35\linewidth}{0.5pt}\par}
+\vspace{10mm}
+
+{\sffamily\bfseries\small\color{navy}\textls[120]{PARTICIPANTS}\par}
+\vspace{3mm}
+\begin{tabular}{@{}rl@{\hspace{10pt}}l@{}}
+1. & \textbf{Chinta Phani Rama Vaibhav} & \textsf{\small 2025201067}\\[3pt]
+2. & \textbf{Saineni Rohit Rao}         & \textsf{\small 2025201016}\\
+\end{tabular}
+
+\vspace{12mm}
+{\sffamily\bfseries\small\color{navy}\textls[120]{FACULTY / COURSE INSTRUCTORS}\par}
+\vspace{3mm}
+\begin{tabular}{@{}l@{}}
+\textbf{Prof.\ Vinod Palakkad}\\[3pt]
+\textbf{Prof.\ Bapi Raju}\\
+\end{tabular}
+
+\vfill
+{\sffamily\footnotesize\color{slate}
+Problem statement: MNJ Institute of Oncology, project \#11 (``MRI-based assessment of chemo response'')\\[2pt]
+Dataset: BreastDCEDL (I-SPY1, I-SPY2, Duke) \textbullet\ Code and results: project repository\\[6pt]
+December 2026\par}
+\vspace{2mm}
+\end{titlepage}
+\setcounter{page}{2}
+
+% =====================================================================================
+%  ABSTRACT
+% =====================================================================================
+\section*{Abstract}
+About three in ten breast cancer patients have no invasive cancer left after chemotherapy before surgery (a pathological complete response, \pcr), but this is only known after the operation. We asked whether the MRI taken \emph{before} treatment can predict it, and in particular whether it can do better than routine clinical data such as receptor subtype and tumour size. We used the public BreastDCEDL data (I-SPY1, I-SPY2 and Duke; 1\,452 labelled patients) and tried hand-crafted radiomics, pretrained 2D transformers and self-supervised 3D networks, each compared with a simple subtype lookup using repeated nested cross-validation. Image-only models reached an out-of-fold \auc\ of only 0.53--0.62, below the lookup (0.627). Our best model adds one self-supervised image score to the clinical variables and the tumour volume and reaches an \auc\ of 0.71 (0.712 out-of-fold, 0.670 on the validation set), but the image contributes only $+0.016$ and this was not stable across designs. On this dataset the scan therefore adds little to what the clinical data already say. We only studied the pre-treatment scan, and all runs used clipped 8-bit image caches.
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Introduction}
+\label{sec:intro}
+In neoadjuvant chemotherapy (NAC) the drugs are given before surgery. When the tumour is removed, the pathologist checks whether any invasive cancer is left; if not, the patient has had a \emph{pathological complete response} (\pcr). This is not a minor detail: in a pooled analysis of 11\,955 patients from 12 trials, \pcr\ went with clearly better event-free and overall survival, most strongly in triple-negative and HER2-positive disease \cite{cortazar2014pcr}. But only about three in ten patients get there (29.5\% in our data), and nobody knows in advance who. If it could be predicted from the scan taken before treatment, doctors could switch early away from a regimen that is unlikely to work, or de-escalate for patients who will probably respond.
+
+The difficulty is that \pcr\ already depends strongly on the receptor subtype \cite{houssami2012subtype}. In our labelled patients the \pcr\ rate is 14.5\% for HR+/HER2$-$, 43.2\% for HER2+ and 36.9\% for triple-negative (TN) tumours. So ``the model beats chance'' says very little, because a table with three numbers also beats chance. The real question is whether the image tells us something the clinical data do not. DCE-MRI (a T1-weighted scan taken before and after a contrast injection) is the routine imaging of the I-SPY trials, where tumour volume measured during treatment predicted response better than clinical size \cite{hylton2012mri}. Radiomics and deep learning papers report good results for the baseline scan on single-source cohorts \cite{braman2017peri,joo2021multimodal}, yet others found that clinical-only models do just as well on external data \cite{nishizawa2025attention} and that image-based response models travel badly between hospitals \cite{garrucho2026challenge}. We wanted to see for ourselves, with a protocol that is hard to fool.
+
+\paragraph{What we set out to test.} Our comparison model is the \emph{subtype lookup}: every patient gets the training \pcr\ rate of their subtype (0.141, 0.427 and 0.379). These three numbers already give a validation \auc\ of 0.662. We tested two hypotheses. \textbf{H1:} a model that sees the pre-treatment image as well as the clinical data discriminates better than the best model that sees clinical data (and tumour size) only. \textbf{H2:} training the image encoder and the clinical branch together (end-to-end fusion) works better than feeding image-derived scores into a separate clinical model (stacking).
+
+\paragraph{Scope.} The partner hospital's question (MNJ Institute of Oncology, project \#11) is really about \emph{two} scans, one before and one after chemotherapy. Public paired data exist, but converting the raw DICOM series did not fit our schedule, so this report covers the pre-treatment problem only. We do not claim a deployable model.
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Data}
+\label{sec:data}
+We used the public BreastDCEDL release \cite{fridman2025breastdcedl}, which bundles pre-treatment DCE-MRI from three cohorts: I-SPY1, I-SPY2 and the single-hospital Duke collection \cite{saha2021duke}. The reasons were practical: it is open, all cohorts use the same array format, and it comes with \pcr\ labels, clinical variables and a train/validation/test split, so we did not have to convert raw DICOM ourselves. \cref{tab:cohorts} summarises it; all counts were recomputed from the metadata and the frozen split.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Cohorts and split.} Number of patients, \pcr\ rate and the frozen train/validation/test split of the labelled patients (\pcr-positive in brackets). The test partition was never read.}
+\label{tab:cohorts}
+\small
+\begin{tabular}{@{}lrrrccc@{}}
+\toprule
+\textbf{Cohort} & \textbf{Patients} & \textbf{Labelled} & \textbf{\pcr\ rate} & \textbf{Train} & \textbf{Validation} & \textbf{Test}\\
+\midrule
+I-SPY1 & 172 & 172 & 28.5\% & 104 (26) & 33 (11) & 35 (12)\\
+I-SPY2 & 982 & 982 & 32.2\% & 784 (252) & 99 (32) & 99 (32)\\
+Duke & 916 & 298 & 21.1\% & 211 (44) & 45 (10) & 42 (9)\\
+\midrule
+\textbf{Total} & \textbf{2\,070} & \textbf{1\,452} & \textbf{29.5\%} & \textbf{1\,099 (322)} & \textbf{177 (53)} & \textbf{176 (53)}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What an image is.} Each patient has three phases of one baseline scan: before contrast, early after contrast and late after contrast. We stack them as the red, green and blue channels of one image (\cref{fig:phases}). This lets us use models pretrained on ordinary photographs, and it keeps the brightness change between the phases, which is exactly the enhancement we care about. The dataset only provides $256\times256$ crops centred on the tumour. Pixel size (0.31--1.41~mm) and slice thickness are only in the metadata; the voxel spacing in the file headers says 1~mm for every patient and is wrong, so we ignore it. I-SPY patients come with a semi-automatic 3D tumour mask, Duke patients only with a bounding box. Since only tumour-centred crops are available, this dataset cannot be used to learn tumour localisation, nor to compare scans before and after chemotherapy.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/fig01_mri_phases.jpg}
+\caption{\textbf{What the model sees.} One I-SPY2 patient (pCR, HER2+): the pre-contrast (R), early (G) and late (B) phase of the middle tumour slice with the tumour box (yellow) and mask contour (cyan), and the RGB composite that is fed to the 2D models.}
+\label{fig:phases}
+\end{figure}
+
+\paragraph{Subtype, cohort and outcome.} Subtype is the strongest thing we know about the outcome (\cref{fig:subtype}): the \pcr\ rate is 14.5\% for HR+/HER2$-$ (587 patients), 43.2\% for HER2+ (377) and 36.9\% for TN (483). The cohorts also differ, both in subtype mix and in the rate within a subtype (HER2+: 33\% in Duke, 46\% in I-SPY2). This matters for imaging models. A model that only knows the cohort already reaches a cross-validated \auc\ of 0.55, and the cohort is easy to recognise from the images: hand-crafted features identify it with a macro \auc\ of 0.93--0.95, and frozen DINOv2 or MAE embeddings with 0.97--0.99. A pooled \auc\ above 0.5 is therefore not proof that a model sees the tumour. For this reason we always compared against a subtype baseline and looked inside subgroups.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/fig02_subtype_pcr.pdf}
+\caption{\textbf{Subtype and cohort mix.} (a)~Subtype composition of each cohort. (b)~\pcr\ rate by subtype and cohort (numbers in the bars are patient counts). (c)~Age distribution by cohort.}
+\label{fig:subtype}
+\end{figure}
+
+\paragraph{Scanners differ as well.} The median pixel size is 0.78, 0.68 and 0.70~mm in the three cohorts, so a fixed 224-pixel window covers anything from 70 to 315~mm, and the same 2~cm tumour spans 14 to 64 pixels. This turned out to be one of the reasons our first models failed (\cref{sec:res:input}).
+
+\paragraph{Split and data problems.} Three versions of the metadata circulate and they disagree on 19 Duke labels and on the split of several patients. We took the Zenodo file, froze its split with an md5 hash and made the code refuse to open the test partition. One training patient could not be converted (original matrix of 448 pixels), so every experiment uses \textbf{1\,098} training and 177 validation patients. The 618 Duke patients without a label are used only for self-supervised pretraining. Other issues, such as receptor thresholds that differ between cohorts (HR $\ge1\%$ in I-SPY2, $\ge10\%$ in I-SPY1, Allred $>3$ in Duke) and menopausal status missing for all of I-SPY1, were handled with an explicit ``missing'' category and are listed as limitations.
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Approach}
+\label{sec:meth}
+\Needspace{6\baselineskip}
+\subsection{Overview}
+We worked in numbered steps (0--18). Each step is a Kaggle notebook that imports one shared Python package, and we call them ``step $N$'' below. \cref{fig:pipeline} shows the flow. Raw archives are turned into patient-level caches. Three families of image model (hand-crafted features, 2D deep encoders, 3D self-supervised encoders) are each tested alone, and each also produces an out-of-fold score that goes, together with the clinical variables, into a small second-level model. We built it this way because it lets us ask one clean question at a time: does this image score add anything to what the clinical model already has?
+
+\begin{figure}[tb]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+  \tikzset{wb/.style={box,text width=3.3cm}}
+  \node[wb,text width=2.4cm] (data) at (0,0) {BreastDCEDL\\2\,070 patients\\3 DCE phases};
+  \node[wb,text width=2.4cm] (cache) at (3.5,0) {Caches\\(crop, resample,\\normalise)};
+  \node[wb] (hand) at (8.0,3.2) {Hand-crafted features\\+ ComBat\\(steps 9, 11)};
+  \node[wb] (d2) at (8.0,0) {2D deep encoders\\(ViT, DINOv2, ResNet,\\slice transformer)\\(steps 4--8, 10, 12, 16)};
+  \node[wb] (d3) at (8.0,-3.2) {3D self-supervised\\encoders, residual CNN\\(steps 13--15)};
+  \node[wb,text width=2.6cm] (l1) at (12.6,1.6) {Level 1:\\out-of-fold\\image scores};
+  \node[wb,text width=2.4cm] (clin) at (13.1,-1.6) {Clinical variables\\+ tumour volume};
+  \node[hl,text width=2.8cm] (l2) at (16.8,0) {Level-2 model\\(logistic regression)\\\emph{final prediction}};
+  \node[wb,text width=8.0cm] (ev) at (14.6,-4.6) {Evaluation: out-of-fold AUC, validation, paired tests,\\calibration, subgroups, robustness (steps 17--18)};
+  \draw[arr] (data) -- (cache);
+  \draw[arr] (cache.east) -- (hand.west);
+  \draw[arr] (cache.east) -- (d2.west);
+  \draw[arr] (cache.east) -- (d3.west);
+  \draw[color=navy!75,thick] (hand.east) -- (10.6,3.2) -- (10.6,-3.2) -- (d3.east);
+  \draw[color=navy!75,thick] (d2.east) -- (10.6,0);
+  \draw[arr] (10.6,1.6) -- (l1.west);
+  \draw[arr] (l1.east) -| (l2.north);
+  \draw[arr] (clin.east) -| (l2.south);
+  \draw[arr] (l2.east) -- ++(1.0,0) |- (ev.east);
+\end{tikzpicture}}
+\caption{\textbf{Project pipeline.} Data are cached once; three families of image model are each evaluated alone (image-only \auc) and as a source of an out-of-fold score for the second-level model, which is where the clinical variables come in.}
+\label{fig:pipeline}
+\end{figure}
+
+\Needspace{6\baselineskip}
+\subsection{Preprocessing}
+\paragraph{Input channels.} For the 2D models the three phases were windowed together (0.5th to 99.5th percentile), converted to 8 bits and stacked as RGB. As we show in \cref{sec:res:input}, this window saturates bright tumours, so we implemented several alternatives, most of which express intensity as a ratio to the patient's mean pre-contrast intensity $r$. For the 3D models and the hand-crafted features we go one step further and compute three kinetic maps, voxel by voxel, from the pre-contrast, early and late signals $S_0$, $S_e$, $S_l$:
+\begin{equation}
+  \mathrm{PE}=\frac{S_e-S_0}{\max(S_0,\,0.2r)},\qquad
+  W=\frac{S_l-S_e}{S_e},\qquad
+  \mathrm{SER}=\frac{S_e-S_0}{S_l-S_0}.
+  \label{eq:kinetic}
+\end{equation}
+These are percent enhancement (PE), wash-out ($W$) and the signal enhancement ratio (SER). We preferred them to raw intensities because they are ratios, so the scanner gain, which differs between sites, cancels out.
+
+\paragraph{Tumour region.} We did not train a segmentation network. The region of interest is the set of voxels inside the tumour box with $\mathrm{PE}\ge0.7$ (the threshold used for the I-SPY functional tumour volume); we keep the largest connected component plus any piece at least a quarter of its size, and fill holes. The \emph{same} rule is used for all cohorts. This is important: if I-SPY patients used the mask and Duke patients the box, the shape of the region alone would tell the model which cohort it is looking at. Against the shipped I-SPY masks the region has a mean Dice coefficient of 0.486, so the agreement is only moderate.
+
+\paragraph{One thing to say up front.} Every saved real-data run (steps 3--18) used our \emph{first} cache version: 8-bit images with joint 0.5/99.5 percentile clipping. We later built unclipped raw-intensity caches but never re-ran the experiments on them. The percent enhancement of the strongest enhancers is therefore distorted, and nothing can recover what the clipping removed. This is one of the main limitations of the work (\cref{sec:disc}).
+
+\Needspace{6\baselineskip}
+\subsection{Models}
+\paragraph{Clinical baselines.} The subtype lookup and an L2 logistic regression on HR, HER2, race, menopausal status, age and the logarithm of the tumour-box volume. They are the bar every image model has to clear. Missing categories get their own level and missing numbers the training median plus an indicator, always fitted on training data only. Treatment arm and MammaPrint, which influence \pcr\ in I-SPY2, are not in the public metadata, so we could not use them.
+
+\paragraph{Hand-crafted features and ComBat.} We computed 16 kinetic features, 2D/3D/temporal radiomics, and a second version with N4 bias-field correction, Ny\'ul intensity standardisation, peritumoral rings (0--12~mm) and enhancement habitats, all scored by logistic regression. They are cheap, interpretable and were suggested by our instructors. Because scanner differences are the obvious confounder, we applied ComBat \cite{orlhac2022combat} inside each training fold, using the 14 acquisition protocols as batches and no outcome-related covariates.
+
+\paragraph{2D deep models.} A patient is treated as a bag of 8--16 tumour slices: a shared encoder scores every slice and the patient score is the mean. With about 1\,100 patients we cannot train an encoder from scratch, so we used ViT-B/16 initialised from masked-autoencoder weights \cite{he2022mae}, DINOv2 \cite{oquab2024dinov2} and ResNet-18, either frozen (a probe over 74 settings) or with the top blocks fine-tuned. A fusion model (F2) feeds slice tokens and one token per clinical variable to a small transformer, and a Medical Slice Transformer \cite{mullerfranzes2025mst} pools frozen DINOv2 slice embeddings.
+
+\paragraph{3D self-supervised models.} Labels are scarce but unlabelled scans are free, so we pretrained a 3D ResNet (about 5\,M parameters, input $16\times96\times96$) without labels using SimCLR \cite{chen2020simclr} on 1\,798 training and validation volumes, including the unlabelled Duke patients (\cref{fig:arch3d}a). To see whether pretraining helps, a linear probe is compared with the \emph{same network with random weights}. A second variant works on four kinetic-map channels with FiLM conditioning on the clinical vector. The third, the residual model (\cref{fig:arch3d}b), keeps a cross-fitted clinical regression $o(\mathbf c)$ fixed as an offset and lets the image network $f_\theta$ learn only what the clinical model misses:
+\begin{equation}
+  \mathrm{logit}\,\Pr(y=1)=o(\mathbf{c})+f_\theta(\mathbf{I}).
+  \label{eq:resid}
+\end{equation}
+The head of $f_\theta$ starts at zero, so training begins from the clinical model, and a gradient-reversal head discourages the network from encoding the acquisition protocol.
+
+\begin{figure}[tb]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+  \node[note,anchor=west] at (-0.2,2.55) {\textbf{(a) SimCLR pretraining (steps 13, 14, 15): no labels, 1\,798 volumes}};
+  \node[boxw,text width=2.0cm] (v) at (0.8,1.2) {tumour volume\\$16{\times}96{\times}96$};
+  \node[boxw,text width=2.2cm,fill=mist] (a1) at (4.0,1.9) {augmentation 1};
+  \node[boxw,text width=2.2cm,fill=mist] (a2) at (4.0,0.5) {augmentation 2};
+  \node[boxw,text width=2.2cm] (en) at (7.2,1.2) {3D ResNet\\encoder (shared)};
+  \node[boxw,text width=2.0cm] (pj) at (10.0,1.2) {projection\\head};
+  \node[hl,text width=2.2cm] (nt) at (12.8,1.2) {NT-Xent\\contrastive loss};
+  \draw[arr] (v) -- (a1); \draw[arr] (v) -- (a2);
+  \draw[arr] (a1) -- (en); \draw[arr] (a2) -- (en); \draw[arr] (en) -- (pj); \draw[arr] (pj) -- (nt);
+  \node[note,anchor=west] at (-0.2,-0.8) {\textbf{(b) Clinical-offset residual model (step 14)}};
+  \node[boxw,text width=2.6cm] (cl) at (1.2,-2.2) {clinical + size\\logistic regression\\(cross-fitted offset $o$)};
+  \node[boxw,text width=2.4cm,fill=mist] (im) at (1.2,-4.0) {tumour volume};
+  \node[boxw,text width=2.6cm,fill=mist] (fe) at (4.9,-4.0) {pretrained encoder\\(last 2 stages tuned)};
+  \node[boxw,text width=1.9cm] (hd) at (8.2,-4.0) {zero-init.\\head $f_\theta$};
+  \node[circle,draw=navy,fill=white,inner sep=1pt] (pl) at (9.9,-3.1) {$+$};
+  \node[hl,text width=1.4cm] (po) at (11.7,-3.1) {$\hat p$};
+  \node[boxw,text width=2.7cm] (gr) at (6.6,-5.7) {gradient reversal\\$\rightarrow$ protocol head};
+  \draw[arr] (im) -- (fe); \draw[arr] (fe) -- (hd); \draw[arr] (hd) -- (pl); \draw[arr] (cl.east) -- ++(6.0,0) -- (pl.north west);
+  \draw[arr] (pl) -- (po);
+  \draw[darr] (fe.south) -- (gr.north west);
+\end{tikzpicture}}
+\caption{\textbf{The 3D models.} (a)~Self-supervised pretraining on unlabelled tumour volumes. (b)~Residual model: the clinical offset is fixed and the image network learns only the remaining part of the log-odds, with a protocol-adversarial head.}
+\label{fig:arch3d}
+\end{figure}
+
+\paragraph{Stacking.} Every image model contributes its \emph{out-of-fold} probability for each training patient, so a patient's own label never reaches their own score. A second-level logistic regression combines the clinical variables, the log volume of our cleaned tumour region and the logits of the image scores. Inputs are added one at a time, so that every paired comparison answers exactly one question. We chose stacking over one big multimodal network because each image model is trained only once and each new input gets its own paired test.
+
+\Needspace{6\baselineskip}
+\subsection{Evaluation protocol}
+\label{sec:meth:eval}
+A single validation set of 177 patients has a 95\% interval of about $\pm0.08$ \auc, which is too wide to rank models, and picking the best model on it inflates the estimate. We therefore made the following rules. (i)~The test partition is never read. (ii)~Models are ranked by \emph{repeated nested cross-validation} on the 1\,098 training patients (five repeats of stratified five-fold CV, with the regularisation chosen by an inner three-fold CV and fewer repeats for the expensive deep models), and the out-of-fold (OOF) \auc\ is the primary metric. The validation patients only confirm. (iii)~Everything that depends on data (imputation, scaling, PCA, ComBat, calibration) is fitted inside the training part of each fold, and the lookup is recomputed on the same folds, so that all comparisons are paired. Differences in \auc\ come with a paired bootstrap (2\,000 resamples) and, on validation, the DeLong test \cite{delong1988auc}. The smallest difference we can detect is about 0.045 OOF and 0.12 on validation. We also report AUPRC, Brier score, calibration error (ECE), sensitivity and specificity at thresholds fixed on OOF predictions, net benefit, and \auc\ within subtype, cohort, age, menopausal status and race. The code base has 89 automated tests in 21 modules, and training ran on Kaggle GPUs.
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Results}
+\label{sec:res}
+\Needspace{6\baselineskip}
+\subsection{Headline results}
+\cref{tab:headline} has the main numbers; the following subsections explain how we got there. Three things stand out. First, most of the signal comes from the clinical variables: they lift the OOF \auc\ from 0.627 (lookup) to 0.688, and tumour volume adds a little (0.696). Second, image-only models stay between 0.53 and 0.62, below the lookup. Third, the best \auc\ we obtained is 0.71 (OOF 0.712 for the best stack and for the residual 3D CNN, validation 0.670 and 0.668), and it comes from adding one self-supervised image score to the clinical model, a gain of only $+0.016$. The highest single validation value, 0.713, came from one execution of the kinetic-map probe plus clinical variables; a repeat of the same notebook gave 0.698, and its OOF value was \emph{below} the clinical model's, so we do not treat it as our headline.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Main results.} OOF: five repeats of five-fold CV on 1\,098 training patients (fewer repeats for deep models). Val.: the 177 validation patients with 95\% CI. Rows from different steps have baselines that differ by 0.01--0.02, so only differences within a step are tested.}
+\label{tab:headline}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Group} & \textbf{Model} & \textbf{OOF \auc} & \textbf{Val.\ \auc\ (95\% CI)}\\
+\midrule
+Baselines & Subtype lookup (three numbers) & 0.627 & 0.662 (0.58--0.74)\\
+ & Clinical logistic regression (10 variables) & 0.688 & 0.649\\
+ & \quad + tumour volume & 0.696 & 0.656\\
+\midrule
+Image only & Slice transformer, no auxiliary heads (step 12) & 0.618 & 0.580 (0.49--0.67)\\
+ & SimCLR 3D encoder, linear probe with ComBat (step 13) & 0.583 & 0.597\\
+\midrule
+Image + clinical & Clinical + volume + SimCLR score (best stack, step 13) & \textbf{0.712} & \textbf{0.670} (0.58--0.75)\\
+ & Clinical offset + residual 3D CNN (step 14) & \textbf{0.712} & 0.668 (0.58--0.75)\\
+ & Kinetic-map probe + clinical, two executions (step 15) & 0.676 / 0.682 & 0.713 / 0.698\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\Needspace{6\baselineskip}
+\subsection{Why the first image models failed}
+\label{sec:res:input}
+Our first image-only ViT (masked-autoencoder initialisation, eight slices per patient) simply did not learn. Its validation \auc\ was 0.530 (95\% CI 0.44--0.63), the training loss fell only from 0.393 to 0.370 in ten epochs (a constant prediction of the 29\% base rate gives about 0.40), and the predictions were almost constant (SD 0.03). The fusion models F1 and F2 reached 0.678 and 0.690, but F2 already scored 0.658 at epoch~0, before any image weight had been trained, so its score came from the clinical tokens.
+
+A flat loss usually points to the input and not to overfitting, so before changing the model we measured the input (\cref{fig:curves-vit,fig:saturation}). Four things were wrong. (i)~The field of view varies from 70 to 315~mm, so the tumour size in pixels varies by a factor of four. (ii)~The enhancing tumour saturates: 57\%, 37\% and 13\% of its pixels were clipped in I-SPY1, I-SPY2 and Duke, which erases the difference between wash-out and persistent enhancement, the very thing a kinetic scan is for. (iii)~With the fixed crop the tumour fills only 28--43\% of the input width. (iv)~End slices contain little tumour but carry the patient's label.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/fig05_training_curves.pdf}
+\caption{\textbf{The first image model does not learn.} (a)~Training loss of the image-only ViT on the first cache (it barely moves) and on the second cache (it falls). (b)~Validation \auc\ per epoch for the image-only ViT on both caches and for fusion models F1 and F2 (first cache); F2 starts at 0.66 before the image encoder contributes. (c)~Three seeds of the DINOv2 fusion model and the best image-only ViT setting.}
+\label{fig:curves-vit}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/fig06_saturation.png}
+\caption{\textbf{Why: the bright tumour was clipped.} Left: fraction of tumour pixels that are saturated, by normalisation and cohort (the first column is the loss already present in our first cache). Right: share of the input width that the tumour occupies, by crop.}
+\label{fig:saturation}
+\end{figure}
+
+A second cache (0.7~mm pixels, higher clip ceiling) made the network learn (training \auc\ 0.87), but it then overfitted (validation 0.559). Thirteen more runs in three sweeps (regularisation, trained blocks, early-phase input, other backbones, I-SPY-only training) all gave validation \auc\ between 0.52 and 0.65, with no significant paired difference from their baselines. We then stopped tuning on the validation set, because after about 50 Optuna trials the best validation \auc\ is inflated by roughly 0.05 by chance alone. From then on, models were ranked by cross-validation on the training patients.
+
+\Needspace{6\baselineskip}
+\subsection{Image-only models reach a common ceiling}
+\label{sec:res:imageonly}
+\cref{fig:ceiling} shows the OOF \auc\ of every image-only model: hand-crafted radiomics (0.54--0.59), frozen ViT/DINOv2 embeddings over all tumour slices (0.58--0.60), a slice transformer (0.60--0.62), SimCLR 3D encoders (0.58), the residual network alone (0.58) and the dataset paper's ViT (0.55--0.57). Designs that differ in input, architecture and training all land in 0.53--0.62, and all of them are below the subtype lookup (0.627). Within cohorts the image models were close to chance in Duke and in I-SPY1. To us this convergence is the main finding of the project: when very different models end up at the same place, the limit probably lies in the information in the data and not in the choice of model.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/fig07_image_only_ceiling.pdf}
+\caption{\textbf{All image-only models land in the same band.} OOF \auc\ of every image-only model (shaded: range 0.53--0.62), against the subtype lookup (0.627) and the clinical-plus-volume model (0.696).}
+\label{fig:ceiling}
+\end{figure}
+
+\cref{tab:ablate} lists the design choices that we tested, each against exactly the alternative it replaces. Self-supervised pretraining is the only choice that clearly helps the image signal (OOF \auc\ 0.583 versus 0.528 for random weights), though even then the image-only model stays below the lookup. N4 + Ny\'ul standardisation, auxiliary HR/HER2 heads and per-subtype stacking made things worse; peritumoral rings, habitats and learned slice attention did nothing. We have no tested explanation for the loss from N4 + Ny\'ul. One plausible, untested idea is that part of the signal is absolute, protocol-linked intensity, which standardisation removes.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Design choices we tested.} Each row compares a choice with the alternative it replaces: paired difference in OOF \auc\ ($b-a$) with 95\% bootstrap CI where available; $p$ values are uncorrected.}
+\label{tab:ablate}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Design choice ($a\to b$)} & \textbf{$\Delta$ \auc\ (95\% CI)} & \textbf{$p$} & \textbf{Verdict}\\
+\midrule
+Previous normalisation $\to$ N4 + Ny\'ul (radiomics) & $-0.053$ ($-0.076$, $-0.030$) & $<$0.001 & hurt\\
+Tumour $\to$ + peritumoral rings and habitats & $-0.009$ ($-0.038$, $+0.020$) & 0.57 & none\\
+No ComBat $\to$ ComBat, image-only radiomics & $+0.051$ ($+0.025$, $+0.076$) & $<$0.001 & helps\\
+No ComBat $\to$ ComBat, with subtype & $-0.003$ / $-0.005$ & 0.72 / 0.49 & none\\
+Mean pooling $\to$ attention over slices & $+0.003$ & 0.78 & none\\
+Without $\to$ with auxiliary HR/HER2 heads & $-0.022$ ($-0.041$, $-0.002$) & 0.022 & hurt\\
+Random weights $\to$ SimCLR pretraining (image-only) & $+0.054$ ($+0.008$, $+0.106$) & 0.028 & helps\\
+One level-2 model $\to$ one per subtype & $-0.014$ & 0.006 & hurt\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Harmonisation.} \cref{fig:combat} shows that, before ComBat, the cohort could be recognised from the features with a macro \auc\ of 0.93--0.95 (hand-crafted) and 0.97--0.99 (embeddings), and afterwards at 0.55--0.58 and 0.45--0.49. So ComBat did remove the site signal, but it did not improve prediction (32 same-feature pairs, differences between $-0.047$ and $+0.021$, all $p\ge0.2$); it only helps image-only models because they otherwise partly predict the site. We also found and fixed a flaw: running ComBat with HR/HER2 as covariates kept subtype information in the supposedly image-only features and inflated that model to 0.709, which is not a radiomics result. A harmonisation step can leak exactly the information whose contribution you are trying to test.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/fig08_combat_check.pdf}
+\caption{\textbf{ComBat removes the site signal.} Macro one-versus-rest \auc\ of recognising the cohort from the features, before and after ComBat (five-fold CV, training patients), for hand-crafted features (step 9) and frozen ViT embeddings (step 10).}
+\label{fig:combat}
+\end{figure}
+
+\Needspace{6\baselineskip}
+\subsection{Image plus clinical data}
+\label{sec:res:fusion}
+\paragraph{Stacking.} Going from the lookup to the clinical regression gains $+0.061$ OOF \auc\ (95\% CI $+0.034$ to $+0.089$), and adding tumour volume gains $+0.008$ ($p=0.17$). Adding the SimCLR score on top of clinical and volume gains $+0.016$ (OOF CI $+0.003$ to $+0.029$, $p=0.028$; validation $+0.014$, $p=0.16$) and gives the best stack (OOF 0.712, validation 0.670). The residual 3D CNN reaches the same OOF value (0.712, against 0.703 for its clinical offset alone, $+0.010$, $p=0.14$), and raises the mean \auc\ within subtypes from 0.601 to 0.628. This is our most informative result for H1, but there are three reasons for caution. It is one of many comparisons (the project contains well over a hundred; a Bonferroni threshold over 18 selected comparisons would be $0.05/18=0.0028$). The validation estimate is not significant. And the other 3D designs did not reproduce it significantly. We see it as a hypothesis to test further, not as an established effect. \cref{fig:zoo} puts the main models side by side.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/fig09_model_comparison.pdf}
+\caption{\textbf{Main models side by side.} OOF (left) and validation (right) \auc\ with 95\% bootstrap intervals for the main models of steps 11--16, recomputed from the saved patient-level predictions. Dashed line: subtype lookup; dotted line: chance.}
+\label{fig:zoo}
+\end{figure}
+
+\paragraph{Why we trust OOF more than validation.} Two earlier results show why. A fine-tuned DINOv2 fusion model reached a validation \auc\ of 0.707 as a three-seed ensemble ($+0.054$ over the clinical baseline, DeLong $p=0.019$), but its best epoch was selected on validation and was epoch~0 (a frozen encoder) in two seeds, and the cross-validated designs did not support it. The kinetic-map encoder raised validation \auc\ from 0.652 to 0.713 ($p=0.047$) in one execution and to 0.698 ($p=0.16$) in a repeat of the same notebook, while the OOF comparison on 1\,098 patients had the \emph{opposite} sign ($-0.018$ and $-0.013$). The run-to-run variation of the validation estimate alone is 0.015.
+
+\paragraph{The dataset paper's pipeline.} The BreastDCEDL paper reports an \auc\ of 0.94, but that is for HR+/HER2$-$ I-SPY2 test patients with clinical features ($N=40$, five \pcr-positive; always predicting ``no \pcr'' already gives 87.5\% accuracy). Reproduced on our data under our rules, the ViT scores added nothing to clinical plus size (OOF $-0.003$, $p=0.75$), and the image-only ViT scored 0.553--0.565. The treatment-arm and MammaPrint inputs that explain much of the paper's 0.85 are not in the public metadata. This does not show that the paper is wrong for the information it had.
+
+\paragraph{Discrimination and calibration.} \cref{fig:rocpr} shows the best stack next to the reference models. The clinical and stacked curves are close to each other and clearly above the image-only curve. The stack is well calibrated (ECE 0.024 OOF and 0.038 validation; Brier 0.184 and 0.194), and its AUPRC is 0.490 (OOF) and 0.486 (validation) against a prevalence of 0.29--0.30. With the threshold fixed on OOF predictions at the Youden optimum (0.284) the stack finds 72\% of responders at a specificity of 60\% (68\% and 54\% on validation). If we insist on 90\% specificity it finds only 30\% (25\% on validation), so about three of four responders are missed.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\linewidth]{figures/fig10_roc_pr_curves.pdf}
+\caption{\textbf{ROC and precision--recall curves.} OOF ($n=1\,098$, a, c) and validation ($n=177$, b, d) for the subtype lookup, clinical plus volume, the SimCLR image-only score and the best stack. Legend values are ROC \auc.}
+\label{fig:rocpr}
+\end{figure}
+
+% =====================================================================================
+\Needspace{6\baselineskip}
+\subsection{Subgroups and trust}
+\label{sec:res:trust}
+\paragraph{Scope of the audit.} Steps 17 and 18 ran on Kaggle on 1 December \emph{without} the predictions of steps 11--16 attached. The audited model is therefore a calibrated bagged ensemble (logistic regression and gradient boosting) refitted on 13 inputs, namely 12 clinical and size variables and \emph{one} image score (the hand-crafted kinetic score). It is essentially a clinical model (OOF \auc\ 0.715--0.718; validation 0.654--0.655, not different from the lookup's 0.662, $p=0.80$). Everything in this subsection describes that clinical model and says nothing about the image encoders.
+
+\paragraph{What the model relies on.} Removing HR and HER2 costs 0.112 \auc\ (95\% CI 0.071--0.148) and removing tumour size costs 0.031 (0.017--0.045). Removing demographics ($-0.001$, $p=0.94$) or the image score (0.000, $p=0.98$) changes nothing. This agrees with clinical knowledge: HR+ and larger tumours lower, HER2+ and younger age raise the odds of \pcr. At the balanced threshold the missed responders (97 of 321) are 66\% HR+/HER2$-$.
+
+\paragraph{Subgroups and fairness.} \cref{fig:subgroups} shows \auc\ within subtype and cohort. The stack scores 0.61 (HR+/HER2$-$), 0.64 (HER2+) and 0.61 (TN) within subtype, against 0.56, 0.62 and 0.57 for clinical plus volume. Within cohort it scores 0.73 (Duke), 0.78 (I-SPY1) and 0.70 (I-SPY2). \cref{fig:fair} gives \auc, rates and flag rates by group. The flag rate differs strongly by subtype (0.4\% for HR+/HER2$-$ against 75--76\% for HER2+ and TN), which follows the base rates, but it also means that essentially no HR+/HER2$-$ responder is flagged. \auc\ gaps by age (0.72 versus 0.71), menopausal status (0.73 post versus 0.68 pre) and race (0.69 Black versus 0.73 White) have intervals that include zero. That is not proof of fairness, because the Black ($n=179$) and other/unknown ($n=84$) groups are small. Calibration also differs between cohorts (baseline-risk test $p=0.003$): the same score does not mean the same risk in each cohort.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/fig11_subgroup_auc.pdf}
+\caption{\textbf{AUC inside subgroups.} \auc\ within subtype and within cohort, OOF (a) and validation (b). The lookup is constant inside a subtype, so its within-subtype \auc\ would be 0.5 by construction; its OOF values below 0.5 are a leave-out artefact and not a property of the data.}
+\label{fig:subgroups}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/fig12_fairness_groups.pdf}
+\caption{\textbf{Performance by patient group.} OOF results of the audited clinical model. (a)~\auc\ with 95\% CI. (b)~Observed (grey) and mean predicted (colour) \pcr\ rate. (c)~True-positive (colour) and false-positive rate (grey) at the balanced threshold.}
+\label{fig:fair}
+\end{figure}
+
+\paragraph{Robustness and unseen sites.} We perturbed held-out inputs and re-scored them without retraining (\cref{fig:robust}). Nine of 14 single perturbations cost less than 0.01 \auc. Misreading the receptors is the most damaging: HR/HER2 wrong in 5\%, 10\% and 20\% of patients lowers the OOF \auc\ by 0.012, 0.028 and 0.065 (0.718 to 0.653). In leave-one-cohort-out validation the \auc\ was 0.719 (Duke), 0.754 (I-SPY1) and 0.681 (I-SPY2), so the \emph{ranking} transfers, but the calibration does not (Duke: observed \pcr\ rate 0.21, predicted 0.35). A random-effects meta-analysis gives a prediction interval for a new site of 0.18--1.00, which means nothing useful can be promised for a fourth hospital. Since all cohorts come from one release, this is not an external validation.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/fig13_robustness.pdf}
+\caption{\textbf{Robustness to input errors.} OOF, cross-fitted. (a)~Change in \auc\ under each perturbation with paired 95\% CI. (b)~Share of patients whose call flips.}
+\label{fig:robust}
+\end{figure}
+
+\paragraph{Uncertainty and decision policy.} Of the total predictive uncertainty (0.786 bits), 97.5\% is aleatoric and only 2.5\% epistemic. The \auc\ with 25\%, 50\%, 75\% and 100\% of the training data was 0.685, 0.710, 0.709 and 0.718, so more data of the same kind is unlikely to help. A three-zone policy (\cref{fig:policy}a) split the validation patients into 25\% ``unlikely \pcr'' (observed \pcr\ 16\%), 57\% ``uncertain: defer'' (34\%) and 18\% ``likely \pcr'' (39\%). Deferring the most uncertain patients did not improve the \auc\ on those answered. Net benefit on validation beats both default strategies (treat all, treat none) only for thresholds between 0.20 and 0.40.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/fig14_uncertainty_policy.pdf}
+\caption{\textbf{Decision policy and uncertainty.} (a)~Observed \pcr\ rate in the three zones of the policy (patients per zone at the base of each bar). (b)~Learning curve of the audited model. (c)~Error rate by quintile of model uncertainty (OOF).}
+\label{fig:policy}
+\end{figure}
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Decisions and challenges}
+\label{sec:dec}
+The project ran from October to early December 2026. The turning points were the failure of the first image-only model, the diagnosis of the input problems, the switch from validation-based to cross-validation-based selection, and the realisation (steps 11--13) that the limit lies in the information in the data and not in the architecture. \cref{tab:decisions} lists the decisions that shaped the work, with our reasoning.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Key decisions.} What we decided, why, and what came of it.}
+\label{tab:decisions}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.25\linewidth}@{}}
+\toprule
+\textbf{Decision} & \textbf{Why} & \textbf{Outcome}\\
+\midrule
+Pre-treatment scans only & Raw DICOM conversion and post-treatment localisation did not fit our time & Paired modelling left as future work\\
+Freeze the split, never open the test set & Metadata versions disagree; 176 test patients allow only one honest look & No test result exists\\
+Compare with the subtype lookup, not with a published 0.85 & The 0.85 uses inputs we do not have (MammaPrint, treatment arm) & The lookup was hard to beat\\
+Fix the input before changing the model & A loss stuck at the constant-prediction level points at the input & Models then learned, but overfitted\\
+Rank by repeated nested CV, not validation \auc & One validation \auc\ has CI $\pm0.08$ and selecting on it inflates it & OOF \auc\ on 1\,098 patients is primary\\
+One tumour-region rule, no learned segmenter & A cohort-specific region would leak the cohort; limited time & Dice 0.49; no localiser\\
+SimCLR on unlabelled volumes & Fine-tuned ViTs barely learned; unlabelled Duke scans are free & The only change that helped the image signal\\
+Stacking, not one big multimodal network & Each image model is trained once; one paired test per added input & Source of the $+0.016$ result\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{What was hard.} \emph{Data:} the demonstration archive contained only patients with a 256-pixel original matrix, so the tumour-box offset problem (232 patients) appeared only in the full build. Our first explanation (boxes were rescaled) was refuted against the masks, and the right one (a centred crop) was confirmed on 29 of 30 measured offsets. \emph{Statistics:} a 177-patient validation set cannot separate models closer than about 0.08--0.12 \auc, and the same notebook run twice gave validation values 0.015 apart. \emph{Methods:} a harmonisation covariate leaked the subtype, an auxiliary task meant as a regulariser hurt, and adding a 768-dimensional embedding to an almost sufficient three-level predictor made it worse (validation \auc\ 0.55--0.59 against 0.662). Each was found by a controlled comparison, which is why we ended up changing one thing at a time against what it replaces.
+
+\paragraph{What we did not run.} The tumour localiser, the Nishizawa baseline \cite{nishizawa2025attention}, the treatment-arm baseline and a check of the dataset's shipped weights were planned but never carried out. The glass-box ensemble with conformal analysis and the foundation-model benchmark exist as code tested on synthetic data only. Our repository README describes step 15 as the final calibrated model with validation \auc\ 0.71; the saved outputs show that it is the kinetic-map encoder, that 0.71 is the first of two executions, and that the calibrated ensemble was not run on real data. We followed the saved outputs.
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Discussion}
+\label{sec:disc}
+\paragraph{Do the results answer the question?} Against chance, several of our models predict \pcr\ (validation \auc\ 0.65--0.71). But almost all of that is available without the image: the three-row lookup scores 0.627 OOF and 0.662 on validation, and a clinical regression with tumour size reaches 0.696. Against these, the image adds at best a small gain that is not robustly demonstrated. For H1 the evidence is therefore weak and inconsistent: the SimCLR stack gains $+0.016$ OOF but only $+0.014$ ($p=0.16$) on validation, the residual CNN gains $+0.010$ (CI $-0.003$ to $+0.022$), the kinetic-map probe loses 0.013--0.018 OOF, and no image-only model beats the lookup. H2 is not supported: the end-to-end fusion gain depended on a validation-selected epoch, often with a frozen encoder, and the later stacking and residual designs, judged by cross-validation, reached the same level without it.
+
+\paragraph{Why is the image signal so weak?} Unrelated designs converge on 0.53--0.62. These are hypotheses, none tested in isolation. (i)~A three-phase baseline scan may hold little about \pcr\ that subtype and size do not already express, as the cautionary external-validation reports suggest \cite{nishizawa2025attention,garrucho2026challenge}. (ii)~Grade, proliferation, treatment arm and genomic scores, which strongly influence \pcr, are missing from the public data. (iii)~All runs used clipped 8-bit caches, so saturation may have removed signal that a raw-intensity pipeline could recover; we could not test this. (iv)~Our rule-based tumour regions agree only moderately with the semi-automatic masks (Dice 0.49), and three heterogeneous sources invite a model to learn the site instead of the tumour. If any of these holds, a more complex image model will not help; more informative data might.
+
+\paragraph{Limitations.} The saved runs used clipped 8-bit caches, and the tumour boxes and masks come with the dataset (no localiser), so performance is estimated under an optimistic assumption. The validation partition was used repeatedly (early stopping in the earliest runs, choice of steps), so validation values are optimistic. The project contains well over a hundred comparisons with uncorrected $p$ values: the $+0.016$ increment ($p=0.028$) would not survive a Bonferroni correction over 18 comparisons (0.0028), whereas the large effects (clinical variables over the lookup, the loss from N4 + Ny\'ul, the benefit of ComBat for image-only models) would. Which models to stack was decided after seeing OOF results, so the stack is mildly optimistic. The audit describes a clinical model, and leave-one-cohort-out is not external validation because the cohorts share one release. Treatment, grade and nodal status are missing; the recorded race is White for 76\%, Black for 16\% and other or unknown for 8\% of the 1\,275 training and validation patients. The test partition was never evaluated.
+
+\paragraph{Clinical use.} The clinical-plus-volume model is interpretable and well calibrated overall, but it mostly re-expresses the subtype: at 90\% specificity about three of four responders are missed, essentially no HR+/HER2$-$ responder is flagged at the balanced threshold, and the three-zone policy leaves 57\% of patients ``uncertain''. We see no basis for calling it suitable for treatment decisions. A usable system would also need an automatic localiser, input quality control (receptor misclassification was the most damaging error), local recalibration and validation on the partner's own data. Our findings agree with the cautionary reports and do not reproduce the larger gains of single-source studies \cite{braman2017peri,joo2021multimodal}; we cannot say whether that reflects richer sequences, more homogeneous cohorts or optimism in their internal validation, and we do not claim to have refuted any published result.
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Future work}
+\label{sec:future}
+These follow directly from the limitations; none has a real-data result yet.
+\begin{itemize}
+  \item \textbf{Data.} More patients and richer clinical variables (grade, Ki-67, nodal status, treatment arm); detecting a $+0.02$ gain would need about 5\,500 patients by our power estimate, against about 1\,100 now. Paired before/after scans (about 1\,020--1\,040 labelled pairs are public) would address the clinical question directly.
+  \item \textbf{Input pipeline.} Re-run the key experiments (kinetic features, 3D SimCLR, stacking) on the raw, unclipped caches, which is the cheapest test of whether saturation removed signal.
+  \item \textbf{Localisation.} Add an automatic tumour localiser and measure how much \auc\ drops from dataset boxes to predicted ones.
+  \item \textbf{Models and trust.} Run the explainability and glass-box code with the outputs of steps 11--16 attached, so that the audit covers the image encoders.
+  \item \textbf{Validation.} One evaluation on the unread test partition for a single model frozen on OOF evidence, then external validation on the partner's own cases.
+\end{itemize}
+
+% =====================================================================================
+\Needspace{8\baselineskip}
+\section{Conclusion}
+\label{sec:concl}
+We asked whether pre-treatment breast DCE-MRI predicts pathological complete response beyond what routine clinical data already give. With a frozen split, repeated nested cross-validation on 1\,098 patients and paired tests against a three-number subtype lookup, our answer for this dataset is: only marginally, if at all. Image-only models of very different design all end up at an OOF \auc\ of 0.53--0.62, below the lookup (0.627). Clinical variables carry most of the performance (0.688, or 0.696 with tumour volume). The best model, clinical variables plus volume plus a self-supervised 3D score, reaches an OOF \auc\ of 0.712 and a validation \auc\ of 0.670, but the image's share of $+0.016$ is small, nominally significant only once and not reproduced consistently, so we regard it as exploratory. Self-supervised pretraining was the only design choice that clearly helped the image signal; ComBat removed the site signal without improving prediction.
+
+Two lessons stand out. The comparison model decides the result: against chance almost every model works, against a three-row table almost none does. And with about a thousand patients the way you evaluate matters more than the architecture. Our conclusions concern this dataset and a pipeline that used clipped 8-bit caches, dataset-provided tumour regions and an unread test partition, so they do not set a limit on what DCE-MRI can tell us. The sensible next step is better data and external validation before more complex image models.
+
+% =====================================================================================
+%  REFERENCES (all 15 were checked online; listed in order of first citation)
+% =====================================================================================
+\begin{thebibliography}{15}
+\footnotesize
+\setlength{\itemsep}{1.5pt}
+\bibitem{cortazar2014pcr} P.~Cortazar, L.~Zhang, M.~Untch, et~al. Pathological complete response and long-term clinical benefit in breast cancer: the CTNeoBC pooled analysis. \emph{The Lancet}, 384(9938):164--172, 2014. doi:10.1016/S0140-6736(13)62422-8
+\bibitem{houssami2012subtype} N.~Houssami, P.~Macaskill, G.~von Minckwitz, M.~L. Marinovich, E.~Mamounas. Meta-analysis of the association of breast cancer subtype and pathologic complete response to neoadjuvant chemotherapy. \emph{European Journal of Cancer}, 48(18):3342--3354, 2012. doi:10.1016/j.ejca.2012.05.023
+\bibitem{hylton2012mri} N.~M. Hylton, J.~D. Blume, et~al. Locally advanced breast cancer: MR imaging for prediction of response to neoadjuvant chemotherapy---results from ACRIN 6657/I-SPY TRIAL. \emph{Radiology}, 263(3):663--672, 2012.
+\bibitem{braman2017peri} N.~M. Braman, et~al. Intratumoral and peritumoral radiomics for the pretreatment prediction of pathological complete response to neoadjuvant chemotherapy based on breast DCE-MRI. \emph{Breast Cancer Research}, 19:57, 2017. doi:10.1186/s13058-017-0846-1
+\bibitem{joo2021multimodal} S.~Joo, et~al. Multimodal deep learning models for the prediction of pathologic response to neoadjuvant chemotherapy in breast cancer. \emph{Scientific Reports}, 11:18800, 2021. doi:10.1038/s41598-021-98408-8
+\bibitem{nishizawa2025attention} T.~Nishizawa, T.~Maldjian, Z.~Jiao, T.~Q. Duong. Attention-based multimodal deep learning for interpretable and generalizable prediction of pathological complete response in breast cancer. \emph{Journal of Translational Medicine}, 2025. doi:10.1186/s12967-025-06617-w
+\bibitem{garrucho2026challenge} L.~Garrucho, et~al. The MAMA-MIA Challenge: advancing generalizability and fairness in breast MRI tumor segmentation and treatment response prediction. arXiv:2603.01250, 2026.
+\bibitem{fridman2025breastdcedl} N.~Fridman, et~al. BreastDCEDL: a comprehensive breast cancer DCE-MRI dataset and transformer implementation for treatment response prediction. arXiv:2506.12190, 2025.
+\bibitem{saha2021duke} A.~Saha, et~al. Dynamic contrast-enhanced magnetic resonance images of breast cancer patients with tumor locations (Duke-Breast-Cancer-MRI). The Cancer Imaging Archive, 2021. doi:10.7937/TCIA.e3sv-re93
+\bibitem{orlhac2022combat} F.~Orlhac, et~al. A guide to ComBat harmonization of imaging biomarkers in multicenter studies. \emph{Journal of Nuclear Medicine}, 63(2):172--179, 2022. doi:10.2967/jnumed.121.262464
+\bibitem{he2022mae} K.~He, X.~Chen, S.~Xie, Y.~Li, P.~Doll\'ar, R.~Girshick. Masked autoencoders are scalable vision learners. In \emph{IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 16000--16009, 2022.
+\bibitem{oquab2024dinov2} M.~Oquab, et~al. DINOv2: learning robust visual features without supervision. \emph{Transactions on Machine Learning Research}, 2024.
+\bibitem{mullerfranzes2025mst} G.~M\"uller-Franzes, et~al. Medical slice transformer for improved diagnosis and explainability on 3D medical images with DINOv2. \emph{Scientific Reports}, 15:23979, 2025. doi:10.1038/s41598-025-09041-8
+\bibitem{chen2020simclr} T.~Chen, S.~Kornblith, M.~Norouzi, G.~Hinton. A simple framework for contrastive learning of visual representations. In \emph{Proceedings of the 37th International Conference on Machine Learning (ICML)}, PMLR 119:1597--1607, 2020.
+\bibitem{delong1988auc} E.~R. DeLong, D.~M. DeLong, D.~L. Clarke-Pearson. Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. \emph{Biometrics}, 44(3):837--845, 1988.
+\end{thebibliography}
+
+\end{document}

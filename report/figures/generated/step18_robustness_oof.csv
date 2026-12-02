@@ -1,0 +1,16 @@
+family,perturbation,clean,pert,change,lo,hi,p,flips_pct
+input noise,age error sd 2 years,0.718,0.72,0.001,0.0,0.007,0.048,0.01
+input noise,age error sd 5 years,0.718,0.718,-0.0,-0.004,0.007,0.848,0.025
+input noise,age error sd 10 years,0.718,0.718,-0.001,-0.008,0.009,0.896,0.05
+input noise,tumour-size error sd 0.1 (log; 11%),0.718,0.714,-0.004,-0.008,-0.0,0.024,0.015
+input noise,tumour-size error sd 0.25 (log; 28%),0.718,0.707,-0.012,-0.016,-0.001,0.04,0.038
+input noise,tumour-size error sd 0.5 (log; 65%),0.718,0.704,-0.014,-0.025,-0.005,0.004,0.056
+score noise,image-score noise 0.25 SD,0.718,0.719,0.0,-0.001,0.001,0.516,0.003
+score noise,image-score noise 0.5 SD,0.718,0.718,0.0,-0.002,0.001,0.472,0.006
+score noise,image-score noise 1.0 SD,0.718,0.719,0.0,-0.002,0.003,0.768,0.008
+missing data,image scores missing,0.718,0.719,0.001,-0.001,0.003,0.392,0.007
+receptor error,HR / HER2 misclassified in 5%,0.718,0.706,-0.012,-0.031,-0.008,0.0,0.022
+receptor error,HR / HER2 misclassified in 10%,0.718,0.69,-0.028,-0.041,-0.002,0.02,0.057
+receptor error,HR / HER2 misclassified in 20%,0.718,0.653,-0.065,-0.079,-0.024,0.0,0.115
+missing data,age / menopause / race missing,0.718,0.716,-0.002,-0.013,0.01,0.768,0.055
+combined,"realistic mix: size 28%, age 5y, receptors 5%, image 0.5 SD",0.718,0.689,-0.029,-0.05,-0.018,0.0,0.08
